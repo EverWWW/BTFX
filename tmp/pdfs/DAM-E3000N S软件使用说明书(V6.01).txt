@@ -1,0 +1,912 @@
+===== PAGE 1 =====
+北京阿尔泰科技发展有限公司
+1
+DAME3000N驱动程序使用说明书
+请您务必阅读《使用纲要》，他会使您事半功倍!
+目 录
+目录
+第一章 版权信息与命名约定..............................................................................................................................................................2
+第一节、版权信息.......................................................................................................................................................................2
+第二节、命名约定.......................................................................................................................................................................2
+第二章 DAME3000N 设备函数接口介绍..............................................................................................................................................2
+第一节、设备驱动接口函数列表（每个函数省略了前缀“DAME3000N_”）.......................................................................2
+第二节、设备对象管理函数原型说明.......................................................................................................................................3
+第三节、 AI操作函数原型说明................................................................................................................................................6
+第四节、 DO操作函数原型说明................................................................................................................................................7
+第五节、 DA操作函数原型说明..............................................................................................................................................11
+第六节、 DI操作函数原型说明..............................................................................................................................................11
+第三章 硬件参数结构........................................................................................................................................................................14
+第一节、DAME3000N设备网络配置结构介绍（_DEVICE_NET_INFO）..................................................................................14
+第四章 软件使用说明........................................................................................................................................................................19
+第一节、 上电及初始化............................................................................................................................................................19
+第二节、 上位机软件的基本用法............................................................................................................................................19
+提醒用户：
+通常情况下，WINDOWS 系统在安装时自带的 DLL 库和驱动不全，所以您不管使用那种语言编程，
+请您最好先安装上MicrosoftVisualStudio2005版本的软件，方可使我们的驱动程序有更完备的运行环境。
+有关设备驱动安装和产品二次发行请参考 DAME3000N.doc 文档。
+
+===== PAGE 2 =====
+2
+DAM-E3000N驱动程序使用说明书 版本：6.00
+第一章 版权信息与命名约定
+第一节、版权信息
+本软件产品及相关套件均属北京市阿尔泰科技有限公司所有，其产权受国家法律绝对保护，除非本公司书
+面允许，其他公司、单位及个人不得非法使用和拷贝，否则将受到国家法律的严厉制裁。您若需要我公司产品及
+相关信息请及时与我们联系，我们将热情接待。
+第二节、命名约定
+一、为简化文字内容，突出重点，本文中提到的函数名通常为基本功能名部分，其前缀设备名如
+DAME3000Nxxxx_则被省略。如DAME3000N_CreateDevice 则写为
+CreateDevice。二、函数名及参数中各种关键字缩写规则
+以上规则不局限于该产品。
+第二章 DAME3000N设备函数接口介绍
+第一节、设备驱动接口函数列表（每个函数省略了前缀“DAME3000N_”）
+函数名 函数功能 备注
+① 设备对象操作函数
+CreateDevice 创建设备对象
+ReleaseDevice 释放设备对象
+GetNetworkConfig 获得设备的网络配置信息
+SetNetworkConfig 设置设备的网络配置信息
+缩写 全称 汉语意思 缩写 全称 汉语意思
+Dev Device 设备 DI DigitalInput 数字量输入
+Pro Program 程序 DO DigitalOutput 数字量输出
+Int Interrupt 中断 CNT Counter 计数器
+Dma DirectMemory
+Access
+直接内存存取 DA Digitalconvert
+toAnalog
+数模转换
+AD Analogconvert
+toDigital
+模数转换 DI Differential (双端或差分) 注：
+在常量选项中
+Npt NotEmpty 非空 SE Singleend 单端
+Para Parameter 参数 DIR Direction 方向
+SRC Source 源 ATR AnalogTrigger 模拟量触发
+TRIG Trigger 触发 DTR DigitalTrigger 数字量触发
+CLK Clock 时钟 Cur Current 当前的
+GND Ground 地 OPT Operate 操作
+Lgc Logical 逻辑的 ID Identifier 标识
+Phys Physical 物理的
+
+===== PAGE 3 =====
+3
+北京阿尔泰科技发展有限公司
+使用需知
+Visual C++ & C++Builder：
+首先将DAME3000N.h和DAME3000N.lib两个驱动库文件从相应的演示程序文件夹下复制到您的源程
+序文件夹中，然后在您的源程序头部添加如下语句，以便将驱动库函数接口的原型定义信息和驱动接口导入
+库(DAME3000N.lib)加入到您的工程中。
+#include“DAME3000N.H”
+在VC 中，为了使用方便，避免重复定义和包含，您最好将以上语句放在StdAfx.h 文件。一旦完成了
+以上工作，那么使用设备的驱动程序接口就跟使用VC/C++Builder 自身的各种函数，其方法一样简单，毫
+无二别。
+关于DAME3000N.h 和DAME3000N.lib 两个文件均可在演示程序文件夹下面找到。
+Visual Basic:
+首先将DAME3000N.Bas 驱动模块头文件从 VB 的演示程序文件夹下复制到您的源程序文件夹中，然
+后将此模块文件加入到您的 VB 工程中。其方法是选择 VB 编程环境中的工程(Project)菜单，执行其中的"
+添加模块"(Add Module)命令,在弹出的对话中选择DAME3000N.Bas 模块文件即可，一旦完成以上工作
+后，那么使用设备的驱动程序接口就跟使用 VB 自身的各种函数，其方法一样简单，毫无二别。
+请注意，因考虑VisualC++和VisualBasic 两种语言的兼容问题，在下列函数说明和示范程序中，所
+举的VisualBasic 程序均是需要编译后在独立环境中运行。所以用户若在解释环境中运行这些代码，我们
+不保证能完全顺利运行。
+LabView / CVI:
+LabVIEW 是美国国家仪器公司(National Instrument)推出的一种基于图形开发、调试和运行程序的集成
+化环境，是目前国际上唯一的编译型的图形化编程语言。在以 PC 机为基础的测量和工控软件中，
+LabVIEW 的市场普及率仅次于C++/C 语言。LabVIEW 开发环境具有一系列优点，从其流程图式的编程、
+不需预先编译就存在的语法检查、调试过程使用的数据探针，到其丰富的函数功能、数值分析、信号处理和
+设备驱动等功能，都令人称道。关于LabView/CVI 的驱动程序接口的详细说明请参考其演示源程序。
+C#:
+首先将DAME3000N.cs驱动模块头文件从 C#的演示程序文件夹下复制到您的源程序文件夹中，然后
+将此文件加入到您的 C#工程中。其方法是C#编程环境中的工程(Project)菜单，执行其中的"添加现有项"命
+令,在弹出的对话框中选择DAME3000N.cs文件即可，一旦完成以上工作后，那么使用设备的驱动程序接
+口就跟使用 C#自身的各种函数，其方法一样简单，毫无二别。
+VB.NET:
+首先将DAME3000N.vb驱动模块头文件从VB.NET 的演示程序文件夹下复制到您的源程序文件夹中，
+然后将此文件加入到您的 VB.NET工程中。其方法是VB.NET编程环境中的工程(Project)菜单，执行其中的
+"添加现有项"命令,在弹出的对话框中选择DAME3000N.vb文件即可，一旦完成以上工作后，那么使用设
+备的驱动程序接口就跟使用 VB.NET自身的各种函数，其方法一样简单，毫无二别。
+第二节、设备对象管理函数原型说明
+ 创建设备对象函数
+函数原型：
+Visual C++ & C++ Builder：
+HANDLECreateDevice(char[]szIP,LONGLPort,LONGLSendTimeout,LONGLRcvTimeout)
+C#：
+publicstaticexternIntPtrCreateDevice(Char[]szIP,Int32lPort,Int32lSendTimeout,Int32lRcvTimeout);
+Visual Basic：
+DeclareFunctionCreateDeviceLib"DAME3000N"(byvalszIPasstring,_
+byvalLPortasLong,_
+byvalLSendTimeoutasLong,_
+byval LRcvTimeoutasLong)AsLong
+
+===== PAGE 4 =====
+4
+DAM-E3000N驱动程序使用说明书 版本：6.00
+LabView:
+功能：该函数负责创建设备对象，并返回其设备对象句柄。
+参数：
+szIP设备IP地址。当向同一个Windows 系统中加入若干相同类型的设备时，系统将以该设备的“基本名
+称”与 IP地址名称后缀的标识符来确认和管理该设备。比如若用户往Windows 系统中加入一个DAME3000N
+模板时，系统则以“DAME3000N”作为基本名称，再以 IP的初值组合成该设备的标识符“DAME3000N-IP”
+来确认和管理这一个设备。若再添加，则以此类推;
+lPort，是TCP端口；
+lSendTimeout，发送数据的超时间隔；
+lRcvTimeout，接收数据的超时间隔；
+返回值：如果执行成功，则返回设备对象句柄hDevice；如果没有成功，则返回错误码
+INVALID_HANDLE_VALUE。由于此函数已带容错处理，即若出错，它会自动弹出一个对话框告诉您出错的原
+因。您只需要对此函数的返回值作一个条件处理即可，别的任何事情您都不必做。
+备注：创建完成后，如果释放 Device需要用DAME3000N_ReleaseDevice 来关闭。
+相关函数：ReleaseDevice
+ 释放设备对象所占的系统资源及设备对象
+函数原型：
+Visual C++ & C++Builder:
+BOOLReleaseDevice(HANDLEhDevice)
+Visual Basic:
+DeclareFunctionReleaseDeviceLib"DAME3000N"(ByValhDeviceAsLong)AsBoolean
+C#:
+public static extern Int32 ReleaseDevice(IntPtr hDevice);
+LabView:
+功能：释放设备对象所占用的系统资源及设备对象自身。
+参数：hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+返回值：若成功，则返回TRUE, 否则返回 FALSE, 用户可以用 GetErrInfo 捕获错误码。
+相关函数：CreateDevice
+应注意的是，CreateDevice必须和ReleaseDevice函数一一对应，即当您执行了一次CreateDevice，再一次执
+行这些函数前，必须执行一次ReleaseDevice函数，以释放由CreateDevice占用的系统软硬件资源，如系统内存
+等。只有这样，当您再次调用CreateDevice函数时，那些软硬件资源才可被再次使用。
+ 复位
+DAME3000N卡
+
+===== PAGE 5 =====
+5
+北京阿尔泰科技发展有限公司
+ 函数原型：
+Visual C++ & C++Builder:
+BOOLDeviceReset(HANDLEhDevice)
+Visual Basic:
+DeclareFunctionDeviceResetLib"DAME3000N"(ByValhDeviceAsLong)AsBoolean
+C#:
+publicstaticexternInt32DeviceReset(IntPtrhDevice);
+LabView:
+功能：复位整个设备，相当于它与PC机端重新建立。其效果与重新插上设备等同。一般在出错情况下，想
+软复位来建决重连接问题，就可以调用该函数解决此问题。
+参数：hDevicehDevice设备对象句柄，它应由CreateDevice创建。由它指向要复位的设备。
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+获取DAME3000N设备的网络配置信息：
+函数原型：
+Visual C++ & C++Builder:
+BOOLGetNetWorkConfig(HANDLEhDevice,PDEVICE_NET_INFOpNetInfo)
+Visual Basic:
+DeclareFunctionGetNetWorkConfigLib"DAME3000N"(ByValhDeviceAsLong,_
+ByRefpNetInfoAsPDEVICE_NET_INFO)AsBoolean
+C#:
+publicstaticexternInt32GetNetworkConfig(IntPtrhDevice,
+ref_DEVICE_NET_INFOpNetInfo);
+LabVIEW：
+功能：列表系统中DAME3000N的网络配置信息。
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+ppNetInfoNetInfo设备网络信息。
+返回值：若成功，则弹出对话框控件列表所有DAME3000N设备的网络配置情况。
+相关函数：CreateDevice，ReleaseDevice
+ 设置DAME3000的网络配置信息
+函数原型:
+Visual C++ & C++Builder：
+BOOLSetNetWorkConfig(HANDLEhDevice,PDVICE_NET_INFOpNetInfo)
+Visual Basic:
+
+===== PAGE 6 =====
+6
+DAM-E3000N驱动程序使用说明书 版本：6.00
+DeclareFunctionSetNetWorkConfigLib"DAME3000N"(ByValhDeviceAsLong,_
+ByRefpNetInfoAsPDEVICE_NET_INFO)AsBoolean
+C#：
+publicstaticexternInt32SetNetworkConfig(IntPtrhDevice,
+ref_DEVICE_NET_INFOpNetInfo);
+LabView:
+功能：它负责初始化设备对象，为设备操作就绪有关工作。
+参数：
+hDevicehDevice设备对象句柄,它应由CreateDevice创建。
+ppNetInfoNetInfo设备网络信息。
+返回值：如果初始化设备对象成功,则返回 TRUE。否则返回 FALSE。
+相关函数:CreateDevice，ReleaseDevice
+第三节、AI操作函数原型说明
+获得模拟量通道输入值
+函数原型：
+Visual C++ & C++Builder:
+BOOLAIReadData(HANDLEhDevice,
+UNSHORT lAIValue[],
+LONGlFirstChannel=0,
+LONGlLastChannel=0)
+Visual Basic:
+DeclareFunctionAIReadDataLib"DAME3000N"(ByValhDeviceAsLong,_
+ByReflAIValueAsLong,_
+ByVallFirstChannelAsLong,_
+ByVallLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32AIReadData(IntPtrhDevice,
+UInt16 []lAIValue,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：读AI通道内容。
+参数：
+
+===== PAGE 7 =====
+7
+北京阿尔泰科技发展有限公司
+hDevicehDevice 设备对象句柄，它应由CreateDevice创建。
+lAIValuelAIValue 返回的AI数据。
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel 末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置模拟量输入模式
+函数原型：
+Visual C++ & C++Builder:
+BOOLAISetRange(HANDLEhDevice,LONG lAIMode[],LONGlFirstChannel,LONGlLastChannel)
+Visual Basic:
+DeclareFunctionAISetRange"DAME3000N"(ByValhDeviceAsLong,_
+ByReflAIModeAsLONG,_
+ByVal lFirstChannelAsLONG,_
+ByVal lLastChannelAsLONG)AsBoolean
+C#：
+publicstaticexternInt32AISetRange(IntPtrhDevice,
+Int32 []lAIMode,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：设置模拟量输入模式。
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+lAModelAMode AI输入模式。
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+第四节、DO操作函数原型说明
+设置DO输出模式
+函数原型：
+Visual C++ & C++Builder:
+BOOLDOSetMode(HANDLEhDevice,
+LONGMode[],
+LONGlFirstChannel,
+
+===== PAGE 8 =====
+8
+DAM-E3000N驱动程序使用说明书 版本：6.00
+LONGlLastChannel)
+Visual Basic:
+DeclareFunctionDOSetMode"DAME3000N"(ByValhDeviceAsLong,_
+ByRef ModeAsLONG,_
+ByVal lFirstChannelAsLONG,_
+ByVal lLastChannelAsLONG)AsBoolean
+C#：
+publicstaticexternInt32DOSetMode(IntPtrhDevice,
+Int32 []Mode,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：设置DO模式输出状态。
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+ModeMode DO输出模式。
+lFirstChannellFirstChannel 首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置DO输出值
+函数原型：
+Visual C++ & C++Builder:
+BOOLDOSetValue(HANDLEhDevice,
+BytebyDOSts[],
+LONGlFirstChannel,
+LONGlLastChannel)
+Visual Basic:
+DeclareFunctionDOSetValue"DAME3000N"(ByValhDeviceAsLong,_
+ByRef byDOStsAsByte,_
+ByVal lFirstChannelAsLONG,_
+ByVal lLastChannelAsLONG)AsBoolean
+C#：
+publicstaticexternInt32DOSetValue(IntPtrhDevice,
+Byte[]byDOSts,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+请参考相关演示程序。
+功能：设置DO模式输出值。
+
+===== PAGE 9 =====
+9
+北京阿尔泰科技发展有限公司
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+byDOStsbyDOSts输出模式。
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置DO输出值(单通道设置)
+函数原型：
+Visual C++ & C++Builder:
+BOOLDOSetValue_Line(HANDLEhDevice,
+BOOLbyDOSts,
+LONGlChannel)
+Visual Basic:
+DeclareFunctionDOSetValue_Line"DAME3000N"(ByValhDeviceAsLong,_
+ByVal byDOStsAsBOOL,_
+ByVal lChannelAsLONG)AsBoolean
+C#：
+publicstaticexternInt32DOSetValue_Line(IntPtrhDevice,
+BOOLbyDOSts,
+Int32 lChannel)
+LabView:
+功能：设置DO模式输出值。
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+byDOStsbyDOSts输出模式。
+lChannellChannel通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置脉冲输出占空比
+函数原型：
+Visual C++ & C++Builder:
+BOOLDOSetPulseWidth(HANDLEhDevice,
+ULONGlLowWidth[],
+ULONGlHighWidth[],
+LONGlFirstChannel=0,
+
+===== PAGE 10 =====
+10
+DAM-E3000N驱动程序使用说明书 版本：6.00
+LONGlLastChannel=0)
+Visual Basic:
+DeclareFunctionDOSetPulseWidth"DAME3000N"(ByValhDeviceAsLong,_
+ByReflLowWidthAsLong,_
+ByReflHighWidthAsLong,_
+ByVal lFirstChannelAsLong,_
+ByVal lLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DOSetPulseWidth(IntPtrhDevice,
+Int32 []lLowWidth,
+Int32 []lHighWidth,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：设置脉冲输出占空比。
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+lLowWidthlLowWidth 低电平宽度。
+lHighWigthlHighWigth 高电平宽度
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置固定脉冲输出
+函数原型：
+Visual C++ & C++Builder:
+BOOLDOSetPulseOutputCount(HANDLEhDevice,
+ULONGPuOutputNum[],
+LONGlFirstChannel=0,
+LONGlLastChannel=0)
+Visual Basic:
+DeclareFunctionDOSetPulseOutputCount"DAME3000N"(ByValhDeviceAsLong,_
+ByRefPuOutputNumAsLong,_
+ByVal lFirstChannelAsLong,_
+ByVal lLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DOSetPulseOutputCount(IntPtrhDevice,
+Int32 []PuOutputNum,
+Int32 lFirstChannel,
+
+===== PAGE 11 =====
+11
+北京阿尔泰科技发展有限公司
+Int32 lLastChannel)
+LabView:
+功能：设置固定脉冲输出。（0x00时连续脉冲输出）
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+PuOutputNumPuOutputNum 脉冲个数
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置由低到高输出延时时间
+函数原型：
+Visual C++ & C++Builder:
+BOOLDOSetLowToHighTime(HANDLEhDevice,
+ULONGDleayTime[],
+LONGlFirstChannel,
+LONGlLastChannel)
+Visual Basic:
+DeclareFunctionDOSetLowToHighTime"DAME3000N"(ByValhDeviceAsLong,_
+ByRefDleayTimeAsLong,_
+ByVal lFirstChannelAsLong,_
+ByVal lLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DOSetLowToHighTime(IntPtrhDevice,
+UInt32 []DleayTime,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：设置低到高输出延时时间。
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+
+===== PAGE 12 =====
+12
+DAM-E3000N驱动程序使用说明书 版本：6.00
+DelalyTimeDelalyTime 延时时间
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置由高到低输出延时时间
+函数原型：
+Visual C++ & C++Builder:
+BOOLDOSetHighToLowTime(HANDLEhDevice,
+ULONGDleayTime[],
+LONGlFirstChannel,
+LONGlLastChannel)
+Visual Basic:
+DeclareFunctionDOSetHighToLowTime"DAME3000N"(ByValhDeviceAsLong,_
+ByRefDleayTimeAsLong,_
+ByVal lFirstChannelAsLong,_
+ByVal lLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DOSetHighToLowTime(IntPtrhDevice,
+UInt32 []DleayTime,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：设置高到底输出延时时间
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+DelalyTimeDelalyTime 延时时间
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+第五节、DA操作函数原型说明
+回读DA输出值
+函数原型：
+Visual C++ & C++Builder:
+BOOLAOReadData(HANDLEhDevice,
+PLONGlpDAValue,
+
+===== PAGE 13 =====
+13
+北京阿尔泰科技发展有限公司
+LONGlChannel)
+Visual Basic:
+DeclareFunctionAOReadData"DAME3000N"(ByValhDeviceAsLong,_
+ByReflpDAValueAsLong,_
+ByVal lChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32AOReadData(IntPtrhDevice,
+RefInt32 lpDAValue,
+Int32 lChannel)
+LabView:
+功能：回读DA输出值
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+lpDAValuelpDAValue DA当前输出值
+lChannellChannel 通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+第六节、DI操作函数原型说明
+设置DI模式状态
+函数原型：
+Visual C++ & C++Builder:
+BOOLDISetMode(HANDLEhDevice,
+LONGMode[],
+LONGlFirstChannel,
+LONGlLastChannel)
+Visual Basic:
+DeclareFunctionDISetMode"DAME3000N"(ByValhDeviceAsLong,_
+ByRefModeAsLong,_
+ByVal lFirstChannelAsLong,_
+ByVal lLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DISetMode(IntPtrhDevice,
+Int32 []Mode,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+
+===== PAGE 14 =====
+14
+DAM-E3000N驱动程序使用说明书 版本：6.00
+功能：设置DI模式状态
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+ModeModeDI模式
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+获取DI值
+函数原型：
+Visual C++ & C++Builder:
+BOOLDIGetValue(HANDLEhDevice,
+BYTEbyDIStatus[],
+LONGlFirstChannel,
+LONGlLastChannel)
+Visual Basic:
+DeclareFunctionDIGetValue"DAME3000N"(ByValhDeviceAsLong,_
+ByRefbyDIStatusAsBYTE,_
+ByVal lFirstChannelAsLong,_
+ByVal lLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DIGetValue(IntPtrhDevice,
+Byte[]byDIStatus,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：获取DI值
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+byDIStatusbyDIStatusDI值
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+
+===== PAGE 15 =====
+15
+北京阿尔泰科技发展有限公司
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置计数初值
+函数原型：
+Visual C++ & C++Builder:
+BOOLDISetCNTInitialValue(HANDLEhDevice,
+ULONGlInitialValue[],
+LONGlFirstChannel,
+LONGlLastChannel)
+Visual Basic:
+DeclareFunctionDISetCNTInitialValue"DAME3000N"(ByValhDeviceAsLong,_
+ByReflInitialValueAsLong,_
+ByVal lFirstChannelAsLong,_
+ByVal lLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DISetCNTInitialValue(IntPtrhDevice,
+UInt32 []lInitialValue,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：设置计数初值
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+lInitialValuelInitialValue 计数初值
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+设置计数开始或停止
+函数原型：
+Visual C++ & C++Builder:
+BOOLDISetStartCNT(HANDLEhDevice,
+BYTEbDICNTSts[],
+LONGlFirstChannel,
+LONGlLastChannel)
+Visual Basic:
+DeclareFunctionDISetStartCNT"DAME3000N"(ByValhDeviceAsLong,_
+
+===== PAGE 16 =====
+16
+DAM-E3000N驱动程序使用说明书 版本：6.00
+ByRefbDICNTStsAsBYTE,_
+ByVal lFirstChannelAsLong,_
+ByVal lLastChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DISetStartCNT(IntPtrhDevice,
+Byte []bDICNTSts,
+Int32 lFirstChannel,
+Int32 lLastChannel)
+LabView:
+功能：设置计数开始或停止
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+bDICNTStsbDICNTSts 计数器状态1-开始 0-停止
+lFirstChannellFirstChannel首通道号
+lLastChannellLastChannel末通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+清除计数值
+函数原型：
+Visual C++ & C++Builder:
+BOOLDIClearCNTValue(HANDLEhDevice,LONGlChannel)
+Visual Basic:
+DeclareFunctionDIClearCNTValue"DAME3000N"(ByValhDeviceAsLong,_
+ByVal lChannelAsLong)AsBoolean
+C#：
+publicstaticexternInt32DIClearCNTValue(IntPtrhDevice,Int32 lChannel)
+LabView:
+功能：清除计数值
+参数：
+hDevicehDevice设备对象句柄，它应由CreateDevice创建。
+lChannellChannel 通道号
+返回值：若成功，则返回TRUE,否则返回FALSE。
+相关函数：CreateDevice，ReleaseDevice
+
+===== PAGE 17 =====
+17
+北京阿尔泰科技发展有限公司
+第三章 硬件参数结构
+第一节、DAME3000N设备网络配置结构介绍（_DEVICE_NET_INFO）
+Visual C++ & C++Builder:
+typedefstruct_DEVICE_NET_INFO
+{
+char SzIP[16]; //IP地址,//IP地址,"192.168.2.70"
+char SubnetMask;//子网掩码,"255.255.255.255"
+Char Gateway[16]; //网关,"192.168.2.1"
+char MAC[20]; //网卡物理地址, "00-01-02-03-04-05",用户一般不可修改
+LONGlTCPPort; //TCP端口号
+LONG lHTTPPort; //HTTP端口号
+LONG lUDPPort; //UDP端口号
+LONG lMode; //连接模式(0:静态模式1:DHCP动态模式)
+char chDevName[32];//Deviceselfname
+}DEVICE_NET_INFO,*PDEVICE_NET_INFO;
+C#:
+publicstruct_DEVICE_NET_INFO
+{
+publicSByteszIP0; //IP地址,//IP地址,"192.168.2.70"
+publicSByteszIP1;
+publicSByteszIP2;
+publicSByteszIP3;
+publicSByteszIP4;
+publicSByteszIP5;
+publicSByteszIP6;
+publicSByteszIP7;
+publicSByteszIP8;
+publicSByteszIP9;
+publicSByteszIP10;
+publicSByteszIP11;
+publicSByteszIP12;
+publicSByteszIP13;
+publicSByteszIP14;
+publicSByteszIP15;
+publicSByteSubnetMask0; //子网掩码,"255.255.255.255"
+publicSByteSubnetMask1;
+publicSByteSubnetMask2;
+publicSByteSubnetMask3;
+publicSByteSubnetMask4;
+publicSByteSubnetMask5;
+publicSByteSubnetMask6;
+publicSByteSubnetMask7;
+publicSByteSubnetMask8;
+publicSByteSubnetMask9;
+publicSByteSubnetMask10;
+publicSByteSubnetMask11;
+publicSByteSubnetMask12;
+publicSByteSubnetMask13;
+publicSByteSubnetMask14;
+publicSByteSubnetMask15;
+
+===== PAGE 18 =====
+18
+DAM-E3000N驱动程序使用说明书 版本：6.00
+publicSByteGateway0; //网关,"192.168.2.1"
+publicSByteGateway1;
+publicSByteGateway2;
+publicSByteGateway3;
+publicSByteGateway4;
+publicSByteGateway5;
+publicSByteGateway6;
+publicSByteGateway7;
+publicSByteGateway8;
+publicSByteGateway9;
+publicSByteGateway10;
+publicSByteGateway11;
+publicSByteGateway12;
+publicSByteGateway13;
+publicSByteGateway14;
+publicSByteGateway15;
+publicSByteMAC0; //网卡物理地址, "00-01-02-03-04-05",用户一般不可修改
+publicSByteMAC1;
+publicSByteMAC2;
+publicSByteMAC3;
+publicSByteMAC4;
+publicSByteMAC5;
+publicSByteMAC6;
+publicSByteMAC7;
+publicSByteMAC8;
+publicSByteMAC9;
+publicSByteMAC10;
+publicSByteMAC11;
+publicSByteMAC12;
+publicSByteMAC13;
+publicSByteMAC14;
+publicSByteMAC15;
+publicSByteMAC16;
+publicSByteMAC17;
+publicSByteMAC18;
+publicSByteMAC19;
+publicInt32lTCPPort; //TCP端口号
+publicInt32lHTTPPort; //HTTP端口号
+publicInt32lUDPPort; //UDP端口号
+publicInt32lMode; //连接模式(0:静态模式1:DHCP动态模式)
+publicSBytechDevName0; //Deviceselfname
+publicSBytechDevName1;
+publicSBytechDevName2;
+publicSBytechDevName3;
+publicSBytechDevName4;
+publicSBytechDevName5;
+publicSBytechDevName6;
+publicSBytechDevName7;
+publicSBytechDevName8;
+publicSBytechDevName9;
+publicSBytechDevName10;
+publicSBytechDevName11;
+publicSBytechDevName12;
+
+===== PAGE 19 =====
+19
+北京阿尔泰科技发展有限公司
+publicSBytechDevName13;
+publicSBytechDevName14;
+publicSBytechDevName15;
+publicSBytechDevName16;
+publicSBytechDevName17;
+publicSBytechDevName18;
+publicSBytechDevName19;
+publicSBytechDevName20;
+publicSBytechDevName21;
+publicSBytechDevName22;
+publicSBytechDevName23;
+publicSBytechDevName24;
+publicSBytechDevName25;
+publicSBytechDevName26;
+publicSBytechDevName27;
+publicSBytechDevName28;
+publicSBytechDevName29;
+publicSBytechDevName30;
+publicSBytechDevName31;
+}
+Visual Basic：
+TypeDEVICE_NET_INFO
+szIP0AsByte 'IP地址,"192.168.2.80"
+szIP1AsByte
+szIP2AsByte
+szIP3AsByte
+szIP4AsByte
+szIP5AsByte
+szIP6AsByte
+szIP7AsByte
+szIP8AsByte
+szIP9AsByte
+szIP10AsByte
+szIP11AsByte
+szIP12AsByte
+szIP13AsByte
+szIP14AsByte
+szIP15AsByte
+SubnetMask0AsByte '子网掩码,"255.255.255.255"
+SubnetMask1AsByte
+SubnetMask2AsByte
+SubnetMask3AsByte
+SubnetMask4AsByte
+SubnetMask5AsByte
+SubnetMask6AsByte
+SubnetMask7AsByte
+SubnetMask8AsByte
+SubnetMask9AsByte
+SubnetMask10AsByte
+SubnetMask11AsByte
+SubnetMask12AsByte
+SubnetMask13AsByte
+SubnetMask14AsByte
+SubnetMask15AsByte
+Gateway0AsByte ' 网关,"192.168.2.1"
+
+===== PAGE 20 =====
+20
+DAM-E3000N驱动程序使用说明书 版本：6.00
+Gateway1AsByte
+Gateway2AsByte
+Gateway3AsByte
+Gateway4AsByte
+Gateway5AsByte
+Gateway6AsByte
+Gateway7AsByte
+Gateway8AsByte
+Gateway9AsByte
+Gateway10AsByte
+Gateway11AsByte
+Gateway12AsByte
+Gateway13AsByte
+Gateway14AsByte
+Gateway15AsByte
+MAC0AsByte ' 网卡物理地址, "00-01-02-03-04-05",用户一般不可修改
+MAC1AsByte
+MAC2AsByte
+MAC3AsByte
+MAC4AsByte
+MAC5AsByte
+MAC6AsByte
+MAC7AsByte
+MAC8AsByte
+MAC9AsByte
+MAC10AsByte
+MAC11AsByte
+MAC12AsByte
+MAC13AsByte
+MAC14AsByte
+MAC15AsByte
+MAC16AsByte
+MAC17AsByte
+MAC18AsByte
+MAC19AsByte
+lTCPPortAsLong 'TCP端口号
+lHTTPPortAsLong 'HTTP端口号
+lUDPPortAsLong 'UDP端口号
+lModeAsLong ' 连接模式(0: 静态模式 1:DHCP动态模式)
+chDevName0AsByte '网卡物理地址, "00-01-02-03-04-05",用户一般不可修改
+chDevName1AsByte
+chDevName2AsByte
+chDevName3AsByte
+chDevName4AsByte
+chDevName5AsByte
+chDevName6AsByte
+chDevName7AsByte
+chDevName8AsByte
+chDevName9AsByte
+chDevName10AsByte
+chDevName11AsByte
+chDevName12AsByte
+chDevName13AsByte
+chDevName14AsByte
+chDevName15AsByte
+chDevName16AsByte
+
+===== PAGE 21 =====
+21
+北京阿尔泰科技发展有限公司chDevName17AsByte
+chDevName18AsByte
+chDevName19AsByte
+chDevName20AsByte
+chDevName21AsByte
+chDevName22AsByte
+chDevName23AsByte
+chDevName24AsByte
+chDevName25AsByte
+chDevName26AsByte
+chDevName27AsByte
+chDevName28AsByte
+chDevName29AsByte
+chDevName30AsByte
+chDevName31AsByte
+EndType
+LabVIEW:
+
+
+===== PAGE 22 =====
+22
+DAM-E3000N驱动程序使用说明书 版本：6.00
+第四章 软件使用说明
+第一节、上电及初始化
+1)连接电源：“＋Vs”接电源正，“GND”接地，模块供电要求：+7V—+30V。
+2) 连接网线：DAME3000N网线连接到计算机。
+3) 复位：断电情况下，将端子INIT*和GND短接，重新上电，电源模块指示灯快速闪烁3次，待指示灯
+停止闪烁后，再断电，将INIT*和GND断开，再次上电模块恢复出厂设置完成。
+第二节、上位机软件的基本用法
+1）选择设备操作栏下的连接设备进行设备的连接
+2）点击搜寻设备搜索同局域网内的设备
+3)用户登陆（初始密码为666666）
+
+===== PAGE 23 =====
+23
+北京阿尔泰科技发展有限公司
+4）设置网络配置信息
+5）设置设备基本信息
+
+
+===== PAGE 24 =====
+24
+DAM-E3000N驱动程序使用说明书 版本：6.00
+6）查看设备的功能
+7）DI功能的操作方法
+8）DO功能的操作方法
+
+===== PAGE 25 =====
+25
+北京阿尔泰科技发展有限公司

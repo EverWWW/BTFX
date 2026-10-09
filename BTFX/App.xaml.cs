@@ -80,6 +80,7 @@ public partial class App : Application
         // 7. 加载配置
         var settingsService = Services.GetRequiredService<ISettingsService>();
         settingsService.LoadSettings();
+        Services.GetRequiredService<IFourGInterconnectionService>().Start();
 
         // 7.1 修复历史分析结果与测量状态、报告关联的不一致。
         Services.GetRequiredService<AnalysisConsistencyRepairService>()
@@ -557,6 +558,8 @@ public partial class App : Application
         services.AddSingleton<IActivationService, ActivationService>();
         services.AddSingleton<IAppUpdateService, AppUpdateService>();
         services.AddSingleton<IReportReferenceRangeService, ReportReferenceRangeService>();
+        services.AddSingleton<IFourGInterconnectionService>(provider =>
+            new FourGInterconnectionService(provider.GetRequiredService<ISettingsService>(), _logHelper));
 
         // ========== Transient 服务 ==========
         services.AddTransient<IPatientService, PatientService>();
@@ -577,6 +580,7 @@ public partial class App : Application
         services.AddTransient<IChartService, ChartService>();
         services.AddTransient<FfmpegCameraRecordingService>();
         services.AddSingleton<DahengCameraRuntime>();
+        services.AddTransient<IDameTriggerService, DameE3014NhTriggerService>();
         services.AddSingleton<IRuntimeDependencyPreflightService, RuntimeDependencyPreflightService>();
         services.AddTransient<DahengCameraRecordingService>();
         services.AddTransient<ICameraRecordingService, CameraRecordingServiceSelector>();

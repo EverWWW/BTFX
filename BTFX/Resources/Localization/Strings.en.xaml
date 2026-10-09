@@ -1498,6 +1498,7 @@
     <system:String x:Key="CameraCapture.Status.Completed">Recording Completed</system:String>
     <system:String x:Key="CameraCapture.Status.Canceled">Canceled</system:String>
     <system:String x:Key="CameraCapture.Status.Failed">Recording Failed</system:String>
+    <system:String x:Key="CameraCapture.Error.RecordingFailedMessage">Recording could not start. Check the trigger and camera connections. Details were written to the recording log.</system:String>
     <system:String x:Key="CameraCapture.Status.CameraUnavailable">Camera not connected. Connect the camera and refresh its status before retrying.</system:String>
     <system:String x:Key="CameraCapture.Log.RecordAndTranscodeCompleted">Recording and transcoding completed.</system:String>
     <system:String x:Key="CameraCapture.Log.RecordingCanceled">Recording canceled.</system:String>
@@ -1552,6 +1553,15 @@
     <system:String x:Key="RuntimeDependency.AlgorithmExecutableMissing">The analysis executable is missing: {0}</system:String>
     <system:String x:Key="RuntimeDependency.AlgorithmRuntimeMissing">The analysis runtime directory is missing: {0}</system:String>
     <system:String x:Key="RuntimeDependency.DahengRuntimeUnavailable">The Daheng camera runtime is unavailable: {0}</system:String>
+    <system:String x:Key="RuntimeDependency.DameTriggerRuntimeMissing">The hardware trigger runtime is missing: {0}</system:String>
     <system:String x:Key="RuntimeDependency.Unknown">A runtime dependency is unavailable: {0}</system:String>
+
+    <!-- 4G interconnection -->
+    <system:String x:Key="FourG.Access.Title">Device Unavailable</system:String>
+    <system:String x:Key="FourG.Access.ModuleOffline">The 4G module is unavailable. Check its connection before starting analysis.</system:String>
+    <system:String x:Key="FourG.Access.PlatformOffline">The 4G platform connection cannot be confirmed. Check the network and contact your administrator.</system:String>
+    <system:String x:Key="FourG.Access.DeviceLocked">The device is locked. Contact your administrator for authorization before starting analysis.</system:String>
+    <system:String x:Key="FourG.Access.StateUnavailable">Local authorization data cannot be read or saved. Analysis is unavailable. Please contact technical support.</system:String>
+    <system:String x:Key="FourG.Access.Unavailable">The device authorization status cannot be confirmed. Please try again later.</system:String>
 
 </ResourceDictionary>

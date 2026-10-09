@@ -198,7 +198,7 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
 
     private bool IsDahengBackend => _captureBackend == CameraCaptureBackend.Daheng;
 
-    public bool IsLivePreviewVisible => IsPreviewState || (IsDahengBackend && IsRecordingState && !IsTranscoding);
+    public bool IsLivePreviewVisible => IsPreviewState;
 
     public bool IsRecordingCountdownVisible => IsRecordingState && !IsTranscoding && !IsPreparingRecording;
 
@@ -277,12 +277,15 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
         return string.IsNullOrWhiteSpace(value) ? key : value;
     }
 
-    private void RebuildFrameRateOptions(int selectedValue)
+    private void RebuildFrameRateOptions(int selectedValue, string? resolution = null)
     {
         FrameRateOptions.Clear();
         if (IsDahengBackend)
         {
-            FrameRateOptions.Add(new FrameRateOption(L("CameraCapture.FrameRate.High"), 90));
+            if (_settings.IsResolutionAllowed(resolution ?? SelectedResolution ?? _settings.Resolution, 90))
+            {
+                FrameRateOptions.Add(new FrameRateOption(L("CameraCapture.FrameRate.High"), 90));
+            }
             FrameRateOptions.Add(new FrameRateOption(L("CameraCapture.FrameRate.Medium"), 60));
             FrameRateOptions.Add(new FrameRateOption(L("CameraCapture.FrameRate.Low"), 30));
         }
@@ -296,12 +299,15 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
         SelectedFrameRate = FrameRateOptions.FirstOrDefault(item => item.Value == selectedValue) ?? FrameRateOptions[0];
     }
 
-    private void RebuildResolutionOptions()
+    private void RebuildResolutionOptions(int? frameRate = null)
     {
         Resolutions.Clear();
         if (IsDahengBackend)
         {
-            Resolutions.Add("2048x1536");
+            if (_settings.IsResolutionAllowed("2048x1536", frameRate ?? _settings.FrameRate))
+            {
+                Resolutions.Add("2048x1536");
+            }
             Resolutions.Add("1920x1080");
             Resolutions.Add("1280x960");
         }
@@ -456,6 +462,19 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
         }
 
         _settings.Resolution = value;
+        if (IsDahengBackend && _settings.LimitDahengHighFrameRateResolution)
+        {
+            var frameRate = SelectedFrameRate.Value;
+            _isLoadingSettings = true;
+            try
+            {
+                RebuildFrameRateOptions(frameRate, value);
+            }
+            finally
+            {
+                _isLoadingSettings = false;
+            }
+        }
         SaveSettings();
     }
 
@@ -467,6 +486,20 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
         }
 
         _settings.FrameRate = value.Value;
+        if (IsDahengBackend && _settings.LimitDahengHighFrameRateResolution)
+        {
+            var resolution = SelectedResolution;
+            _isLoadingSettings = true;
+            try
+            {
+                RebuildResolutionOptions(value.Value);
+                SelectedResolution = Resolutions.Contains(resolution) ? resolution : "1920x1080";
+            }
+            finally
+            {
+                _isLoadingSettings = false;
+            }
+        }
         SaveSettings();
     }
 
@@ -766,7 +799,8 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
                 TranscodeToMp4 = true,
                 DeleteAviAfterMp4 = true,
                 TransformOptionsByCameraName = transforms,
-                PreviewFrameReceived = IsDahengBackend ? HandleDahengRecordingPreviewFrame : null
+                // Keep capture resources dedicated to recording in this test version.
+                PreviewFrameReceived = null
             };
 
             var results = await _cameraRecordingService.RecordAsync(
@@ -821,6 +855,11 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
             StatusText = L("CameraCapture.Status.Failed");
             AppendLog($"Error: {ex.Message}");
             await RestartPreviewAsync();
+            AppDialog.Show(
+                L("CameraCapture.Error.RecordingFailedMessage"),
+                L("CameraCapture.Status.Failed"),
+                AppDialogButtons.Ok,
+                AppDialogIcon.Error);
         }
         finally
         {
@@ -914,7 +953,10 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
             else
             {
                 RecordingRemainingSeconds = 0;
-                RecordingProgress = Math.Clamp(RecordingProgress + 0.25, 72, 98);
+                if (!IsDahengBackend)
+                {
+                    RecordingProgress = Math.Clamp(RecordingProgress + 0.25, 72, 98);
+                }
             }
 
             await Task.Delay(200, cancellationToken);
@@ -923,6 +965,14 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
 
     private void HandleRecordingProgress(string message)
     {
+        const string transcodeProgressPrefix = "STAGE:TRANSCODE_PROGRESS:";
+        if (message.StartsWith(transcodeProgressPrefix, StringComparison.Ordinal)
+            && int.TryParse(message[transcodeProgressPrefix.Length..], out var transcodePercent))
+        {
+            RecordingProgress = 72 + Math.Clamp(transcodePercent, 0, 100) * 0.28;
+            return;
+        }
+
         const string countdownPrefix = "STAGE:COUNTDOWN:";
         if (message.StartsWith(countdownPrefix, StringComparison.OrdinalIgnoreCase))
         {
@@ -983,32 +1033,17 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private void HandleDahengRecordingPreviewFrame(string cameraName, ImageSource image)
-    {
-        Application.Current.Dispatcher.BeginInvoke(() =>
-        {
-            if (string.Equals(cameraName, SideCameraName, StringComparison.OrdinalIgnoreCase))
-            {
-                SidePreviewImage = image;
-            }
-            else if (string.Equals(cameraName, FrontCameraName, StringComparison.OrdinalIgnoreCase))
-            {
-                FrontPreviewImage = image;
-            }
-        });
-    }
-
     private void LoadSettings(CameraCaptureMode mode)
     {
         _isLoadingSettings = true;
         _settings = _settingsService.Load();
         _captureBackend = _settings.ResolveBackend();
-        RebuildResolutionOptions();
-        RebuildFrameRateOptions(_settings.FrameRate);
+        RebuildFrameRateOptions(_settings.FrameRate, _settings.Resolution);
+        RebuildResolutionOptions(SelectedFrameRate.Value);
         CurrentMode = mode;
         SideCameraName = IsDahengBackend ? _settings.DahengSideCameraSerialNumber : _settings.SideCameraName;
         FrontCameraName = IsDahengBackend ? _settings.DahengFrontCameraSerialNumber : _settings.FrontCameraName;
-        var defaultResolution = IsDahengBackend ? "2048x1536" : "3840x2160";
+        var defaultResolution = Resolutions[0];
         SelectedResolution = Resolutions.Contains(_settings.Resolution) ? _settings.Resolution : defaultResolution;
         SelectedFrameRate = FrameRateOptions.FirstOrDefault(item => item.Value == _settings.FrameRate) ?? FrameRateOptions[0];
         SelectedDuration = DurationOptions.FirstOrDefault(item => item.Value == _settings.DurationSeconds) ?? DurationOptions[0];

@@ -1,0 +1,171 @@
+{
+  "input": "D:\\3.code\\ai-test\\BTFX\\tmp\\interconnection-protocol\\reference-qjhd.docx",
+  "fonts_by_char_count": {
+    "\u5b8b\u4f53": 10104,
+    "\u65b0\u5b8b\u4f53": 116
+  },
+  "direct_run_formatting_runs": 2744,
+  "direct_paragraph_formatting_paragraphs": 1322,
+  "heading_like_paragraphs_not_heading_style": [
+    {
+      "para_index": 3,
+      "text": "\u4e92\u8054\u4e92\u901a\u529f\u80fd\u9a8c\u6536\u5355",
+      "style": "Normal"
+    },
+    {
+      "para_index": 9,
+      "text": "\u8bbe\u5907\u6307\u4ee4\u89c4\u5212\u533a\u95f4\uff1a",
+      "style": "Normal"
+    },
+    {
+      "para_index": 11,
+      "text": "\u6570\u636e\u5185\u5bb9\u6ce8\u610f\u4e8b\u9879\uff1a",
+      "style": "Normal"
+    },
+    {
+      "para_index": 42,
+      "text": "\uff08\u539f\u5219\u4e0a\u4e0b\u53d1\u53c2\u6570\u548c\u987a\u5e8f\u5305\u542b\u5728\u4e92\u8054\u4e92\u901a\u4e0a\u884c\u6570\u636e\u7ed3\u6784\u4e2d\uff09",
+      "style": "Normal"
+    },
+    {
+      "para_index": 52,
+      "text": "\uff08\u8bbe\u5907\u542f\u7528\u6388\u6743\u529f\u80fd\u5e76\u9501\u5b9a\u3002\u8bbe\u5907\u8fd0\u884c\u4e2d\u62d2\u7edd\u63a5\u6536\u5e73\u53f0\u8fdc\u7a0b\u9501\u673a\u6307\u4ee4\uff09",
+      "style": "Normal"
+    },
+    {
+      "para_index": 110,
+      "text": "\u5b58\u8d27\u7f16\u7801",
+      "style": "Normal"
+    },
+    {
+      "para_index": 112,
+      "text": "\u6d4b\u8bd5\u65f6\u95f4",
+      "style": "Normal"
+    },
+    {
+      "para_index": 114,
+      "text": "\u4ea7\u54c1\u540d\u79f0",
+      "style": "Normal"
+    },
+    {
+      "para_index": 116,
+      "text": "\u673a\u578b",
+      "style": "Normal"
+    },
+    {
+      "para_index": 118,
+      "text": "\u534f\u8bae\u89e3\u6790\u8868",
+      "style": "Normal"
+    },
+    {
+      "para_index": 122,
+      "text": "\u529f\u80fd\u6d4b\u8bd5",
+      "style": "Normal"
+    },
+    {
+      "para_index": 123,
+      "text": "\u529f\u80fd\u6d4b\u8bd5",
+      "style": "Normal"
+    },
+    {
+      "para_index": 124,
+      "text": "\u529f\u80fd\u6d4b\u8bd5",
+      "style": "Normal"
+    },
+    {
+      "para_index": 125,
+      "text": "\u8bc4\u4f30\u7ed3\u8bba",
+      "style": "Normal"
+    },
+    {
+      "para_index": 126,
+      "text": "\u6d4b\u8bd5\u6807\u51c6\uff1a",
+      "style": "Normal"
+    },
+    {
+      "para_index": 127,
+      "text": "\u300a\u4e92\u8054\u4e92\u901a\u529f\u80fd\u6d4b\u8bd5\u8868\u300b \u89c1\u9644\u4ef62",
+      "style": "Normal"
+    },
+    {
+      "para_index": 128,
+      "text": "\u6d4b\u8bd5\u6807\u51c6\uff1a",
+      "style": "Normal"
+    },
+    {
+      "para_index": 129,
+      "text": "\u300a\u4e92\u8054\u4e92\u901a\u529f\u80fd\u6d4b\u8bd5\u8868\u300b \u89c1\u9644\u4ef62",
+      "style": "Normal"
+    },
+    {
+      "para_index": 130,
+      "text": "\u6d4b\u8bd5\u6807\u51c6\uff1a",
+      "style": "Normal"
+    },
+    {
+      "para_index": 131,
+      "text": "\u300a\u4e92\u8054\u4e92\u901a\u529f\u80fd\u6d4b\u8bd5\u8868\u300b \u89c1\u9644\u4ef62",
+      "style": "Normal"
+    }
+  ],
+  "examples": {
+    "direct_paragraph_formatting": [
+      {
+        "para_index": 2,
+        "text": "",
+        "style": "Normal"
+      },
+      {
+        "para_index": 3,
+        "text": "\u4e92\u8054\u4e92\u901a\u529f\u80fd\u9a8c\u6536\u5355",
+        "style": "Normal"
+      },
+      {
+        "para_index": 4,
+        "text": "",
+        "style": "Normal"
+      },
+      {
+        "para_index": 6,
+        "text": "",
+        "style": "Normal"
+      },
+      {
+        "para_index": 7,
+        "text": "",
+        "style": "Normal"
+      }
+    ],
+    "direct_run_formatting": [
+      {
+        "para_index": 3,
+        "run_text": "\u4e92\u8054\u4e92\u901a\u529f\u80fd",
+        "style": "Normal"
+      },
+      {
+        "para_index": 3,
+        "run_text": "\u9a8c\u6536\u5355",
+        "style": "Normal"
+      },
+      {
+        "para_index": 5,
+        "run_text": "                                                                       ",
+        "style": "Normal"
+      },
+      {
+        "para_index": 8,
+        "run_text": "\u9644\u4ef6",
+        "style": "Heading 2"
+      },
+      {
+        "para_index": 8,
+        "run_text": "1",
+        "style": "Heading 2"
+      }
+    ]
+  },
+  "notes": [
+    "Direct formatting is not always wrong, but it often causes inconsistent output when templates change.",
+    "Heading-like paragraphs not using Heading styles can break TOC and accessibility."
+  ]
+}

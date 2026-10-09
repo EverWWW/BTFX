@@ -1,4 +1,7 @@
 <Solution>
+  <Project Path="samples/Interconnection.Sample/Interconnection.Sample.csproj" />
+  <Project Path="Sunnyou.Interconnection/Sunnyou.Interconnection.csproj" />
+  <Project Path="Sunnyou.Interconnection.Tests/Sunnyou.Interconnection.Tests.csproj" />
   <Project Path="BTFX/BTFX.csproj" />
   <Project Path="BTFX.Tests/BTFX.Tests.csproj" />
   <Project Path="ActivationCodeTool/ActivationCodeTool.csproj" />

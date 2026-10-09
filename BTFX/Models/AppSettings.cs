@@ -7,6 +7,9 @@ namespace BTFX.Models;
 /// </summary>
 public class AppSettings
 {
+    [System.Text.Json.Serialization.JsonPropertyName("HLHT")]
+    public bool InterconnectionEnabled { get; set; }
+
     /// <summary>
     /// 应用设置
     /// </summary>
@@ -46,6 +49,41 @@ public class AppSettings
     /// 产品显示信息
     /// </summary>
     public ProductInfoSettings ProductInfo { get; set; } = new();
+
+    /// <summary>
+    /// 4G互联互通配置
+    /// </summary>
+    public FourGSettings FourG { get; set; } = new();
+}
+
+/// <summary>
+/// 4G连接配置。授权字段只用于首次迁移；运行状态由独立授权文件管理。
+/// </summary>
+public class FourGSettings
+{
+    public bool Enabled { get; set; }
+
+    public bool AutoDetectPort { get; set; } = true;
+
+    public string PortName { get; set; } = string.Empty;
+
+    public string DeviceNameContains { get; set; } = "Neoway USB OPEN_CON";
+
+    public int BaudRate { get; set; } = 9600;
+
+    public byte Channel { get; set; } = 1;
+
+    public int HeartbeatSeconds { get; set; } = 30;
+
+    public int ReconnectSeconds { get; set; } = 5;
+
+    public bool AuthorizationControlEnabled { get; set; }
+
+    public bool IsLocked { get; set; }
+
+    public ushort RemainingAuthorizationCount { get; set; }
+
+    public bool IsUnlimitedAuthorization { get; set; }
 }
 
 /// <summary>

@@ -1498,6 +1498,7 @@
     <system:String x:Key="CameraCapture.Status.Completed">录制完成</system:String>
     <system:String x:Key="CameraCapture.Status.Canceled">已取消</system:String>
     <system:String x:Key="CameraCapture.Status.Failed">录制失败</system:String>
+    <system:String x:Key="CameraCapture.Error.RecordingFailedMessage">录制未能启动，请检查同步触发器和相机连接。详细原因已写入录制日志。</system:String>
     <system:String x:Key="CameraCapture.Status.CameraUnavailable">相机未连接，请连接相机并刷新状态后重试。</system:String>
     <system:String x:Key="CameraCapture.Log.RecordAndTranscodeCompleted">录制和转码完成。</system:String>
     <system:String x:Key="CameraCapture.Log.RecordingCanceled">录制已取消。</system:String>
@@ -1552,6 +1553,15 @@
     <system:String x:Key="RuntimeDependency.AlgorithmExecutableMissing">缺少算法程序：{0}</system:String>
     <system:String x:Key="RuntimeDependency.AlgorithmRuntimeMissing">缺少算法运行环境目录：{0}</system:String>
     <system:String x:Key="RuntimeDependency.DahengRuntimeUnavailable">大恒相机运行环境不可用：{0}</system:String>
+    <system:String x:Key="RuntimeDependency.DameTriggerRuntimeMissing">缺少同步触发器运行库：{0}</system:String>
     <system:String x:Key="RuntimeDependency.Unknown">运行依赖不可用：{0}</system:String>
+
+    <!--  4G互联互通  -->
+    <system:String x:Key="FourG.Access.Title">设备暂不可用</system:String>
+    <system:String x:Key="FourG.Access.ModuleOffline">未检测到4G模组，暂时无法开始分析。请检查模组连接。</system:String>
+    <system:String x:Key="FourG.Access.PlatformOffline">无法确认4G平台连接，暂时无法开始分析。请检查网络并联系管理员确认平台通信。</system:String>
+    <system:String x:Key="FourG.Access.DeviceLocked">设备当前已锁定，暂时无法开始分析。请联系管理员授权。</system:String>
+    <system:String x:Key="FourG.Access.StateUnavailable">本地授权状态无法读取或保存，暂时无法开始分析。请联系技术支持。</system:String>
+    <system:String x:Key="FourG.Access.Unavailable">暂时无法确认设备授权状态，请稍后重试。</system:String>
 
 </ResourceDictionary>

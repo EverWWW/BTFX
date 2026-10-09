@@ -22,5 +22,6 @@ public enum RuntimeDependencyIssueCode
     FfprobeMissing,
     AlgorithmExecutableMissing,
     AlgorithmRuntimeMissing,
-    DahengRuntimeUnavailable
+    DahengRuntimeUnavailable,
+    DameTriggerRuntimeMissing
 }

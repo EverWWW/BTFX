@@ -15,11 +15,24 @@ namespace BTFX.Services.Implementations;
 
 public sealed class DahengCameraRecordingService : ICameraRecordingService
 {
-    private readonly DahengCameraRuntime _runtime;
+    private enum RecordingEncoderMode
+    {
+        CpuLibx264,
+        NvidiaNvenc
+    }
 
-    public DahengCameraRecordingService(DahengCameraRuntime runtime)
+    private readonly DahengCameraRuntime _runtime;
+    private readonly ICameraCaptureSettingsService _settingsService;
+    private readonly IDameTriggerService _dameTriggerService;
+
+    public DahengCameraRecordingService(
+        DahengCameraRuntime runtime,
+        ICameraCaptureSettingsService settingsService,
+        IDameTriggerService dameTriggerService)
     {
         _runtime = runtime;
+        _settingsService = settingsService;
+        _dameTriggerService = dameTriggerService;
     }
 
     public async Task<IReadOnlyList<CameraRecordingResult>> RecordAsync(
@@ -28,21 +41,44 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         CancellationToken cancellationToken = default)
     {
         ValidateOptions(options);
+        logProgress = new RecordingDiagnosticProgress(logProgress);
 
         var saveDirectory = Path.GetFullPath(options.SaveDirectory);
         Directory.CreateDirectory(saveDirectory);
 
         var slots = new List<DahengRecordingSlot>();
+        IDameTriggerSession? triggerSession = null;
 
         try
         {
+            var settings = _settingsService.Load();
+            var usesHardwareTrigger = settings.ResolveDahengSyncMode() == DahengCameraSyncMode.DameE3014Nh;
             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var targetFrameRate = Math.Min(90, Math.Max(1, options.FrameRate));
             var targetFrameCount = Math.Max(1, targetFrameRate * Math.Max(1, options.DurationSeconds));
+            var encoderMode = await Task.Run(
+                () => ResolveRecordingEncoder(options.FfmpegPath),
+                cancellationToken).ConfigureAwait(false);
 
             Report(logProgress, "STAGE:PREPARING");
             Report(logProgress, "准备大恒相机录制");
             Report(logProgress, $"规格: {options.VideoSize} @ {targetFrameRate}fps, {options.DurationSeconds}s");
+            Report(logProgress, usesHardwareTrigger ? "同步方式: DAM-E3014NH 硬件触发" : "同步方式: 软件同步");
+            Report(logProgress, $"录制编码器: {GetRecordingEncoderName(encoderMode)}");
+            Report(logProgress, options.PreviewFrameReceived is null
+                ? "录制预览：已禁用，仅录制视频。"
+                : "录制预览：已启用。");
+
+            if (usesHardwareTrigger)
+            {
+                triggerSession = await Task.Run(
+                    () => _dameTriggerService.PrepareFinitePulse(
+                        settings.DameTrigger,
+                        targetFrameRate,
+                        targetFrameCount),
+                    cancellationToken).ConfigureAwait(false);
+                Report(logProgress, $"同步触发器已连接：{triggerSession.DeviceModel}");
+            }
 
             var preparationWatch = Stopwatch.StartNew();
             await Task.Run(() =>
@@ -63,6 +99,10 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
                             options.VideoSize,
                             targetFrameRate,
                             targetFrameCount,
+                            encoderMode,
+                            usesHardwareTrigger,
+                            settings.DameTrigger.TriggerSource,
+                            settings.DameTrigger.TriggerActivation,
                             transformOptions ?? new CameraTransformOptions(),
                             options.PreviewFrameReceived,
                             line => Report(logProgress, line));
@@ -94,28 +134,69 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
 
             Report(logProgress, "STAGE:RECORD_START");
 
-            await TrackRecordingAsync(slots, targetFrameCount, endAt, logProgress, cancellationToken).ConfigureAwait(false);
+            var recordingEndAt = endAt;
+            if (usesHardwareTrigger)
+            {
+                triggerSession!.Start();
+                recordingEndAt = DateTimeOffset.UtcNow.AddSeconds(options.DurationSeconds);
+                Report(logProgress, $"同步触发器开始输出 {targetFrameCount} 个脉冲");
+            }
 
-            await Task.WhenAll(slots.Select(slot => slot.StopRecordingAsync(fillRemaining: true))).ConfigureAwait(false);
+            await TrackRecordingAsync(
+                slots,
+                targetFrameCount,
+                recordingEndAt,
+                usesHardwareTrigger,
+                triggerSession,
+                logProgress,
+                cancellationToken).ConfigureAwait(false);
+
+            triggerSession?.Stop();
+            await Task.WhenAll(slots.Select(slot => slot.StopRecordingAsync(fillRemaining: !usesHardwareTrigger))).ConfigureAwait(false);
+
+            if (usesHardwareTrigger)
+            {
+                var incompleteSlots = slots
+                    .Where(slot => slot.QueuedFrameCount != targetFrameCount || slot.WrittenFrameCount != targetFrameCount)
+                    .ToList();
+                if (incompleteSlots.Count > 0)
+                {
+                    var frameCounts = string.Join(
+                        "，",
+                        incompleteSlots.Select(slot =>
+                            $"{slot.SerialNumber}:入队{slot.QueuedFrameCount}/写入{slot.WrittenFrameCount}/目标{targetFrameCount}"));
+                    throw new InvalidOperationException(
+                        $"硬件同步录制帧数不完整：{frameCounts}。请检查触发线、触发边沿和主机写入性能。");
+                }
+            }
 
             Report(logProgress, "STAGE:RECORD_DONE");
             Report(logProgress, "大恒录制阶段完成");
             Report(logProgress, "STAGE:TRANSCODE_START");
-            Report(logProgress, "大恒录制已直接输出 MP4");
+            for (var index = 0; index < slots.Count; index++)
+            {
+                var completedSlots = index;
+                await slots[index].FinalizeVideoAsync(
+                    percent => Report(logProgress, $"STAGE:TRANSCODE_PROGRESS:{(completedSlots * 100 + percent) / slots.Count}"),
+                    cancellationToken).ConfigureAwait(false);
+            }
             Report(logProgress, "STAGE:DONE");
 
             return slots
                 .Select(slot => new CameraRecordingResult(slot.SerialNumber, string.Empty, slot.OutputPath))
                 .ToList();
         }
-        catch
+        catch (Exception ex)
         {
+            Report(logProgress, $"ERROR:{ex.GetType().Name}:{FlattenExceptionMessage(ex)}");
+            triggerSession?.Stop();
             await Task.WhenAll(slots.Select(slot => slot.StopRecordingAsync(fillRemaining: false))).ConfigureAwait(false);
 
             throw;
         }
         finally
         {
+            triggerSession?.Dispose();
             foreach (var slot in slots)
             {
                 slot.Dispose();
@@ -127,17 +208,38 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         IReadOnlyList<DahengRecordingSlot> slots,
         int targetFrameCount,
         DateTimeOffset endAt,
+        bool waitForHardwareFrames,
+        IDameTriggerSession? triggerSession,
         IProgress<string>? logProgress,
         CancellationToken cancellationToken)
     {
-        var timeoutAt = endAt.AddSeconds(8);
+        var timeoutAt = endAt.AddSeconds(waitForHardwareFrames ? 2 : 8);
+        var nextTriggerDiagnosticAt = DateTimeOffset.MinValue;
         while (!cancellationToken.IsCancellationRequested)
         {
             var status = string.Join("，", slots.Select(slot => $"{slot.SerialNumber}:{slot.QueuedFrameCount}/{targetFrameCount}"));
             Report(logProgress, $"大恒录制中 {status}");
 
-            if (slots.All(slot => slot.QueuedFrameCount >= targetFrameCount)
-                || DateTimeOffset.UtcNow >= endAt.AddMilliseconds(300))
+            if (triggerSession is not null && DateTimeOffset.UtcNow >= nextTriggerDiagnosticAt)
+            {
+                try
+                {
+                    Report(logProgress, $"同步触发器剩余脉冲：{triggerSession.GetRemainingPulseCount()}/{targetFrameCount}");
+                }
+                catch (Exception ex)
+                {
+                    Report(logProgress, $"读取同步触发器剩余脉冲失败：{ex.Message}");
+                }
+
+                nextTriggerDiagnosticAt = DateTimeOffset.UtcNow.AddSeconds(1);
+            }
+
+            if (slots.All(slot => slot.QueuedFrameCount >= targetFrameCount))
+            {
+                break;
+            }
+
+            if (!waitForHardwareFrames && DateTimeOffset.UtcNow >= endAt.AddMilliseconds(300))
             {
                 break;
             }
@@ -172,9 +274,25 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
 
     private static void Report(IProgress<string>? progress, string message) => progress?.Report(message);
 
+    private static string FlattenExceptionMessage(Exception exception)
+    {
+        var messages = new List<string>();
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (!string.IsNullOrWhiteSpace(current.Message)
+                && !messages.Contains(current.Message, StringComparer.Ordinal))
+            {
+                messages.Add(current.Message.Trim());
+            }
+        }
+
+        return string.Join(" | ", messages);
+    }
+
     private sealed class DahengRecordingSlot : IDisposable
     {
-        private const int RecordingQueueCapacity = 6;
+        private const int RecordingQueueCapacity = 24;
+        private const ulong AcquisitionBufferCount = 48;
         private static readonly TimeSpan RecordingPreviewInterval = TimeSpan.FromMilliseconds(100);
         private readonly object _convertLock = new();
         private readonly object _lastFrameLock = new();
@@ -186,6 +304,10 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         private readonly string _resolution;
         private readonly int _frameRate;
         private readonly int _targetFrameCount;
+        private readonly RecordingEncoderMode _encoderMode;
+        private readonly bool _usesHardwareTrigger;
+        private readonly string _triggerSource;
+        private readonly string _triggerActivation;
         private readonly CameraTransformOptions _transformOptions;
         private readonly Action<string, ImageSource>? _previewFrameReceived;
         private readonly Action<string> _log;
@@ -199,18 +321,28 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         private Channel<DahengFramePacket>? _recordingChannel;
         private Task? _writerTask;
         private Process? _process;
+        private string _capturePath = string.Empty;
         private DateTimeOffset _recordingStartAt;
         private int _nextFrameIndex;
         private PooledFrameLease? _lastFrameLease;
         private int _lastFrameLength;
         private byte[]? _previewUiBuffer;
         private bool _previewUiFramePending;
+        private bool _previewDisposed;
+        private PooledBgrFrame? _latestPreviewFrame;
+        private long _previewRenderedFrameCount;
         private WriteableBitmap? _previewBitmap;
         private int _previewBitmapWidth;
         private int _previewBitmapHeight;
         private bool _previewBitmapAssigned;
         private DateTimeOffset _lastPreviewFrameAt = DateTimeOffset.MinValue;
         private DateTimeOffset? _firstRecordingFrameAt;
+        private long _timestampTickFrequency;
+        private ulong _firstFrameId;
+        private ulong _lastFrameId;
+        private ulong _firstDeviceTimestamp;
+        private ulong _lastDeviceTimestamp;
+        private long _missingFrameIdCount;
         private long _capturedFrameCount;
         private long _queuedFrameCount;
         private long _writtenFrameCount;
@@ -229,6 +361,10 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             string resolution,
             int frameRate,
             int targetFrameCount,
+            RecordingEncoderMode encoderMode,
+            bool usesHardwareTrigger,
+            string triggerSource,
+            string triggerActivation,
             CameraTransformOptions transformOptions,
             Action<string, ImageSource>? previewFrameReceived,
             Action<string> log)
@@ -241,6 +377,10 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             _resolution = resolution;
             _frameRate = frameRate;
             _targetFrameCount = targetFrameCount;
+            _encoderMode = encoderMode;
+            _usesHardwareTrigger = usesHardwareTrigger;
+            _triggerSource = triggerSource;
+            _triggerActivation = triggerActivation;
             _transformOptions = transformOptions;
             _previewFrameReceived = previewFrameReceived;
             _log = log;
@@ -251,6 +391,8 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         public string OutputPath { get; private set; } = string.Empty;
 
         public long QueuedFrameCount => Interlocked.Read(ref _queuedFrameCount);
+
+        public long WrittenFrameCount => Interlocked.Read(ref _writtenFrameCount);
 
         public void OpenAndPrepare()
         {
@@ -277,9 +419,13 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
 
             var sourceWidth = (int)TryReadInt(_featureControl, "Width", 2048);
             var sourceHeight = (int)TryReadInt(_featureControl, "Height", 1536);
+            _timestampTickFrequency = TryReadInt(_featureControl, "TimestampTickFrequency", 0);
             var frameLength = checked(sourceWidth * sourceHeight * 3);
             _recordingBufferPool = ArrayPool<byte>.Create(frameLength, RecordingQueueCapacity + 4);
             OutputPath = Path.Combine(_saveDirectory, $"{_timestamp}_Daheng_{SafeFileName(SerialNumber)}.mp4");
+            _capturePath = string.IsNullOrEmpty(BuildVideoFilter(_transformOptions))
+                ? OutputPath
+                : Path.ChangeExtension(OutputPath, ".capture.mp4");
 
             _recordingChannel = Channel.CreateBounded<DahengFramePacket>(new BoundedChannelOptions(RecordingQueueCapacity)
             {
@@ -287,15 +433,84 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
                 SingleWriter = true,
                 FullMode = BoundedChannelFullMode.Wait
             });
-            _process = StartFfmpegProcess(
+            var process = StartFfmpegProcess(
                 _ffmpegPath,
-                OutputPath,
+                _capturePath,
                 sourceWidth,
                 sourceHeight,
                 _frameRate,
-                _transformOptions);
-            _writerTask = Task.Run(() => WriteFramesAsync(_process, _recordingChannel));
+                _encoderMode,
+                _log);
+            _process = process;
+            var recordingChannel = _recordingChannel;
+            _writerTask = Task.Run(() => WriteFramesAsync(process, recordingChannel));
             _log($"大恒相机 {SerialNumber} 录制管道已准备：{OutputPath}");
+            _log($"大恒录制优化 v2：原方向采集，录制格式 {(_encoderMode == RecordingEncoderMode.NvidiaNvenc ? "bgr0/NVENC" : "yuv420p/CPU")}，旋转翻转延后处理={_capturePath != OutputPath}。");
+        }
+
+        public async Task FinalizeVideoAsync(Action<int> progress, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_capturePath == OutputPath)
+            {
+                progress(100);
+                return;
+            }
+
+            var temporaryPath = Path.ChangeExtension(OutputPath, ".partial.mp4");
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo(_ffmpegPath)
+                {
+                    UseShellExecute = false, CreateNoWindow = true,
+                    RedirectStandardOutput = true, RedirectStandardError = true
+                }
+            };
+            foreach (var argument in BuildFinalizeArguments(_capturePath, temporaryPath, _transformOptions,
+                         _encoderMode == RecordingEncoderMode.NvidiaNvenc))
+            {
+                process.StartInfo.ArgumentList.Add(argument);
+            }
+
+            _log($"大恒相机 {SerialNumber} 开始整理视频方向：{_capturePath}");
+            process.Start();
+            using var registration = cancellationToken.Register(() => TryKill(process));
+            var errorTask = process.StandardError.ReadToEndAsync();
+            try
+            {
+                while (await process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+                {
+                    if (line.StartsWith("frame=", StringComparison.Ordinal)
+                        && int.TryParse(line[6..].Trim(), out var frame))
+                    {
+                        progress((int)Math.Clamp(frame * 100L / _targetFrameCount, 0, 99));
+                    }
+                }
+
+                await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+                var error = await errorTask.ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (process.ExitCode != 0 || !File.Exists(temporaryPath) || new FileInfo(temporaryPath).Length == 0)
+                {
+                    throw new IOException($"大恒相机 {SerialNumber} 视频方向整理失败：{error}");
+                }
+
+                File.Move(temporaryPath, OutputPath, overwrite: true);
+                File.Delete(_capturePath);
+                progress(100);
+                _log($"大恒相机 {SerialNumber} 视频方向整理完成：{OutputPath}");
+            }
+            finally
+            {
+                TryKill(process);
+                await process.WaitForExitAsync().ConfigureAwait(false);
+                await errorTask.ConfigureAwait(false);
+                // Preserve the complete capture if cancellation or transformation fails.
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
         }
 
         private void OpenDeviceAndStream()
@@ -306,8 +521,36 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
                               ?? throw new InvalidOperationException($"未能读取大恒相机 {SerialNumber} 的功能控制器。");
             _stream = _device.OpenStream(0)
                       ?? throw new InvalidOperationException($"未能打开大恒相机 {SerialNumber} 的采集流。");
+            ConfigureStreamBuffers(_stream);
             _formatConvert = _factory.CreateImageFormatConvert()
                              ?? throw new InvalidOperationException("未能创建大恒图像格式转换器。");
+        }
+
+        private void ConfigureStreamBuffers(IGXStream stream)
+        {
+            try
+            {
+                stream.SetAcqusitionBufferNumber(AcquisitionBufferCount);
+                _log($"大恒相机 {SerialNumber} 采集缓冲数已设置为 {AcquisitionBufferCount}。");
+            }
+            catch (Exception ex)
+            {
+                _log($"大恒相机 {SerialNumber} 采集缓冲数设置失败：{ex.Message}");
+            }
+
+            try
+            {
+                var streamFeatures = stream.GetFeatureControl();
+                if (streamFeatures.IsImplemented("StreamBufferHandlingMode")
+                    && streamFeatures.IsWritable("StreamBufferHandlingMode"))
+                {
+                    streamFeatures.GetEnumFeature("StreamBufferHandlingMode").SetValue("OldestFirst");
+                }
+            }
+            catch (Exception ex)
+            {
+                _log($"大恒相机 {SerialNumber} 流缓冲策略设置失败：{ex.Message}");
+            }
         }
 
         private void CloseDeviceAndStream()
@@ -341,7 +584,12 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             ReleaseLastFrame();
             _lastFrameLength = 0;
             _firstRecordingFrameAt = null;
+            _firstFrameId = 0;
+            _lastFrameId = 0;
+            _firstDeviceTimestamp = 0;
+            _lastDeviceTimestamp = 0;
             Interlocked.Exchange(ref _capturedFrameCount, 0);
+            Interlocked.Exchange(ref _missingFrameIdCount, 0);
             Interlocked.Exchange(ref _queuedFrameCount, 0);
             Interlocked.Exchange(ref _writtenFrameCount, 0);
             Interlocked.Exchange(ref _duplicatedFrameCount, 0);
@@ -366,6 +614,11 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         public async Task StopRecordingAsync(bool fillRemaining)
         {
             _isRecording = false;
+            lock (_previewUiLock)
+            {
+                _latestPreviewFrame?.Lease.Release();
+                _latestPreviewFrame = null;
+            }
             try
             {
                 _featureControl?.GetCommandFeature("AcquisitionStop").Execute();
@@ -391,6 +644,7 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             var channel = _recordingChannel;
             var process = _process;
             var writerTask = _writerTask;
+            Exception? finishFailure = null;
             _recordingChannel = null;
             _process = null;
             _writerTask = null;
@@ -403,8 +657,10 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
                     await writerTask.WaitAsync(TimeSpan.FromSeconds(20));
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                finishFailure = ex;
+                TryKill(process);
             }
 
             try
@@ -413,11 +669,17 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
                 {
                     await process.StandardInput.BaseStream.FlushAsync();
                     process.StandardInput.Close();
-                    await process.WaitForExitAsync();
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                }
+
+                if (process is not null && process.HasExited && process.ExitCode != 0)
+                {
+                    finishFailure ??= new IOException($"FFmpeg 退出码：{process.ExitCode}");
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                finishFailure ??= ex;
                 TryKill(process);
             }
             finally
@@ -431,7 +693,18 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
                 $"入队 {QueuedFrameCount} 帧，写入 {Interlocked.Read(ref _writtenFrameCount)} 帧，" +
                 $"补帧 {Interlocked.Read(ref _duplicatedFrameCount)} 帧，队列压力 {Interlocked.Read(ref _queuePressureCount)} 次，" +
                 $"队列峰值 {Interlocked.Read(ref _queuePeakDepth)}/{RecordingQueueCapacity}，" +
-                $"首个录制帧 {_firstRecordingFrameAt?.ToString("O") ?? "--"}，文件 {OutputPath}。");
+                $"首个录制帧 {_firstRecordingFrameAt?.ToString("O") ?? "--"}，采集文件 {_capturePath}。");
+            _log(
+                $"大恒相机 {SerialNumber} 帧标识：FrameID {_firstFrameId}->{_lastFrameId}，" +
+                $"缺失 {Interlocked.Read(ref _missingFrameIdCount)} 帧，Timestamp {_firstDeviceTimestamp}->{_lastDeviceTimestamp}，" +
+                $"TickFrequency {_timestampTickFrequency}。");
+            _log(_previewFrameReceived is null
+                ? $"大恒相机 {SerialNumber} 录制预览：已禁用，刷新 0 次。"
+                : $"大恒相机 {SerialNumber} 录制预览：刷新 {Interlocked.Read(ref _previewRenderedFrameCount)} 次，上限 10fps，最新帧覆盖模式。");
+            if (finishFailure is not null)
+            {
+                throw new IOException($"大恒相机 {SerialNumber} 录制文件写入失败。", finishFailure);
+            }
         }
 
         private void ConfigureDevice()
@@ -448,9 +721,21 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             var (width, height) = ParseResolution(_resolution);
             TrySetInt(_featureControl, "Width", width);
             TrySetInt(_featureControl, "Height", height);
-            TrySetBool(_featureControl, "AcquisitionFrameRateEnable", true);
-            TrySetEnum(_featureControl, "AcquisitionFrameRateMode", "On");
-            TrySetFloat(_featureControl, "AcquisitionFrameRate", _frameRate);
+            if (_usesHardwareTrigger)
+            {
+                TrySetBool(_featureControl, "AcquisitionFrameRateEnable", false);
+                TrySetEnum(_featureControl, "AcquisitionFrameRateMode", "Off");
+                SetRequiredEnum(_featureControl, "TriggerSelector", "FrameStart");
+                SetRequiredEnum(_featureControl, "TriggerSource", _triggerSource);
+                SetRequiredEnum(_featureControl, "TriggerActivation", _triggerActivation);
+                SetRequiredEnum(_featureControl, "TriggerMode", "On");
+            }
+            else
+            {
+                TrySetBool(_featureControl, "AcquisitionFrameRateEnable", true);
+                TrySetEnum(_featureControl, "AcquisitionFrameRateMode", "On");
+                TrySetFloat(_featureControl, "AcquisitionFrameRate", _frameRate);
+            }
         }
 
         private void OnFrameCallback(object userParam, IFrameData frameData)
@@ -470,15 +755,25 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             try
             {
                 frame = ConvertFrameToPooledBgrFrame(frameData);
-                PublishPreviewFrame(frame, now);
                 if (now < _recordingStartAt)
                 {
                     return;
                 }
 
                 Interlocked.Increment(ref _capturedFrameCount);
+                UpdateFrameTiming(frameData);
                 RememberLastFrame(frame.Lease, frame.Length);
                 _firstRecordingFrameAt ??= now;
+                if (_usesHardwareTrigger)
+                {
+                    if (_nextFrameIndex < _targetFrameCount && TryQueueFrame(frame.Lease, frame.Length, 1))
+                    {
+                        _nextFrameIndex++;
+                    }
+
+                    return;
+                }
+
                 var desiredFrameIndex = (int)Math.Floor((now - _recordingStartAt).TotalSeconds * _frameRate);
                 desiredFrameIndex = Math.Clamp(desiredFrameIndex, 0, _targetFrameCount - 1);
                 var repeatCount = Math.Min(
@@ -495,67 +790,147 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             }
             finally
             {
-                frame?.Lease.Release();
+                if (frame is not null)
+                {
+                    try
+                    {
+                        PublishPreviewFrame(frame, now);
+                    }
+                    finally
+                    {
+                        frame.Lease.Release();
+                    }
+                }
             }
         }
 
-        private void PublishPreviewFrame(PooledBgrFrame frame, DateTimeOffset now)
+        private void UpdateFrameTiming(IFrameData frameData)
         {
-            if (_previewFrameReceived is null)
+            ulong frameId = 0;
+            ulong timestamp = 0;
+            try
             {
-                return;
+                frameId = frameData.GetFrameID();
             }
-
-            if (now - _lastPreviewFrameAt < RecordingPreviewInterval)
+            catch
             {
-                return;
-            }
-
-            int outputWidth;
-            int outputHeight;
-            int outputStride;
-            lock (_previewUiLock)
-            {
-                if (_previewUiFramePending)
-                {
-                    return;
-                }
-
-                var rotated = _transformOptions.Orientation == CameraOrientation.PortraitClockwise;
-                outputWidth = rotated ? frame.Height : frame.Width;
-                outputHeight = rotated ? frame.Width : frame.Height;
-                outputStride = checked(outputWidth * 3);
-                var outputLength = checked(outputStride * outputHeight);
-                _previewUiBuffer = EnsureManagedBuffer(_previewUiBuffer, outputLength);
-                CopyPreviewPixels(frame, _previewUiBuffer, outputWidth, outputHeight, outputStride);
-                _previewUiFramePending = true;
-                _lastPreviewFrameAt = now;
             }
 
             try
             {
-                Application.Current.Dispatcher.BeginInvoke(() =>
-                {
-                    try
-                    {
-                        UpdatePreviewBitmap(outputWidth, outputHeight, outputStride);
-                    }
-                    finally
-                    {
-                        lock (_previewUiLock)
-                        {
-                            _previewUiFramePending = false;
-                        }
-                    }
-                }, DispatcherPriority.Render);
+                timestamp = frameData.GetTimeStamp();
             }
             catch
             {
-                lock (_previewUiLock)
-                {
-                    _previewUiFramePending = false;
-                }
             }
+
+            if (_firstFrameId == 0)
+            {
+                _firstFrameId = frameId;
+                _firstDeviceTimestamp = timestamp;
+            }
+            else if (frameId > _lastFrameId + 1)
+            {
+                Interlocked.Add(ref _missingFrameIdCount, checked((long)(frameId - _lastFrameId - 1)));
+            }
+
+            _lastFrameId = frameId;
+            _lastDeviceTimestamp = timestamp;
+        }
+
+        private void PublishPreviewFrame(PooledBgrFrame frame, DateTimeOffset now)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (_previewFrameReceived is null || dispatcher is null || dispatcher.HasShutdownStarted)
+            {
+                return;
+            }
+
+            lock (_previewUiLock)
+            {
+                if (_previewDisposed || !_isRecording)
+                {
+                    return;
+                }
+
+                frame.Lease.AddReference();
+                _latestPreviewFrame?.Lease.Release();
+                _latestPreviewFrame = frame;
+                if (_previewUiFramePending || now - _lastPreviewFrameAt < RecordingPreviewInterval)
+                {
+                    return;
+                }
+
+                _previewUiFramePending = true;
+                _lastPreviewFrameAt = now;
+            }
+
+            // One active preview plus one replaceable latest frame: never queue old previews.
+            // Recording owns separate references and is not affected by preview replacement.
+            _ = Task.Run(async () =>
+            {
+                PooledBgrFrame? previewFrame = null;
+                try
+                {
+                    lock (_previewUiLock)
+                    {
+                        if (_previewDisposed || !_isRecording)
+                        {
+                            return;
+                        }
+
+                        previewFrame = _latestPreviewFrame;
+                        _latestPreviewFrame = null;
+                    }
+
+                    if (previewFrame is null)
+                    {
+                        return;
+                    }
+                    var rotated = _transformOptions.Orientation == CameraOrientation.PortraitClockwise;
+                    var (outputWidth, outputHeight) = DahengRecordingPreviewPixels.GetSize(previewFrame.Width, previewFrame.Height, rotated);
+                    var outputStride = checked(outputWidth * 3);
+                    byte[] buffer;
+                    lock (_previewUiLock)
+                    {
+                        if (_previewDisposed || !_isRecording)
+                        {
+                            return;
+                        }
+
+                        buffer = _previewUiBuffer = EnsureManagedBuffer(_previewUiBuffer, outputStride * outputHeight);
+                    }
+
+                    DahengRecordingPreviewPixels.Copy(previewFrame.Lease.Buffer, previewFrame.Width, previewFrame.Height, previewFrame.Stride,
+                        buffer, outputWidth, outputHeight, rotated, _transformOptions.FlipHorizontal);
+                    await dispatcher.InvokeAsync(() =>
+                    {
+                        lock (_previewUiLock)
+                        {
+                            if (!_previewDisposed && _isRecording)
+                            {
+                                UpdatePreviewBitmap(buffer, outputWidth, outputHeight, outputStride);
+                                Interlocked.Increment(ref _previewRenderedFrameCount);
+                            }
+                        }
+                    }, DispatcherPriority.Render);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    _log($"大恒相机 {SerialNumber} 录制预览更新失败：{ex.Message}");
+                }
+                finally
+                {
+                    previewFrame?.Lease.Release();
+                    lock (_previewUiLock)
+                    {
+                        _previewUiFramePending = false;
+                    }
+                }
+            });
         }
 
         private PooledBgrFrame ConvertFrameToPooledBgrFrame(IFrameData frameData)
@@ -591,44 +966,8 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             }
         }
 
-        private void CopyPreviewPixels(
-            PooledBgrFrame frame,
-            byte[] output,
-            int outputWidth,
-            int outputHeight,
-            int outputStride)
+        private void UpdatePreviewBitmap(byte[] buffer, int width, int height, int stride)
         {
-            var rotated = _transformOptions.Orientation == CameraOrientation.PortraitClockwise;
-            var flipped = _transformOptions.FlipHorizontal;
-            if (!rotated && !flipped)
-            {
-                Buffer.BlockCopy(frame.Lease.Buffer, 0, output, 0, frame.Length);
-                return;
-            }
-
-            for (var y = 0; y < outputHeight; y++)
-            {
-                var transformedY = flipped ? outputHeight - 1 - y : y;
-                for (var x = 0; x < outputWidth; x++)
-                {
-                    var sourceX = rotated ? transformedY : x;
-                    var sourceY = rotated ? frame.Height - 1 - x : transformedY;
-                    var sourceIndex = sourceY * frame.Stride + sourceX * 3;
-                    var targetIndex = y * outputStride + x * 3;
-                    output[targetIndex] = frame.Lease.Buffer[sourceIndex];
-                    output[targetIndex + 1] = frame.Lease.Buffer[sourceIndex + 1];
-                    output[targetIndex + 2] = frame.Lease.Buffer[sourceIndex + 2];
-                }
-            }
-        }
-
-        private void UpdatePreviewBitmap(int width, int height, int stride)
-        {
-            if (_previewUiBuffer is null)
-            {
-                return;
-            }
-
             if (_previewBitmap is null || _previewBitmapWidth != width || _previewBitmapHeight != height)
             {
                 _previewBitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgr24, null);
@@ -637,7 +976,7 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
                 _previewBitmapAssigned = false;
             }
 
-            _previewBitmap.WritePixels(new Int32Rect(0, 0, width, height), _previewUiBuffer, stride, 0);
+            _previewBitmap.WritePixels(new Int32Rect(0, 0, width, height), buffer, stride, 0);
             if (!_previewBitmapAssigned)
             {
                 _previewFrameReceived?.Invoke(SerialNumber, _previewBitmap);
@@ -675,11 +1014,22 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             }
 
             lease.AddReference();
-            if (!channel.Writer.TryWrite(new DahengFramePacket(lease, length, repeatCount)))
+            var packet = new DahengFramePacket(lease, length, repeatCount);
+            if (!channel.Writer.TryWrite(packet))
             {
-                lease.Release();
                 Interlocked.Increment(ref _queuePressureCount);
-                return false;
+                try
+                {
+                    // Do not discard a camera frame when the encoder has a
+                    // short scheduling stall. The SDK acquisition buffers
+                    // absorb the callback wait while the writer drains.
+                    channel.Writer.WriteAsync(packet).AsTask().GetAwaiter().GetResult();
+                }
+                catch
+                {
+                    lease.Release();
+                    return false;
+                }
             }
 
             var depth = Interlocked.Increment(ref _queueDepth);
@@ -733,26 +1083,40 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
 
         private async Task WriteFramesAsync(Process process, Channel<DahengFramePacket> channel)
         {
-            await foreach (var packet in channel.Reader.ReadAllAsync())
+            try
             {
-                Interlocked.Decrement(ref _queueDepth);
-                try
+                await foreach (var packet in channel.Reader.ReadAllAsync())
                 {
-                    if (process.HasExited)
+                    Interlocked.Decrement(ref _queueDepth);
+                    try
                     {
-                        continue;
-                    }
+                        if (process.HasExited)
+                        {
+                            throw new IOException($"FFmpeg 提前退出：{process.ExitCode}");
+                        }
 
-                    for (var index = 0; index < packet.RepeatCount; index++)
+                        for (var index = 0; index < packet.RepeatCount; index++)
+                        {
+                            await process.StandardInput.BaseStream.WriteAsync(packet.Lease.Buffer.AsMemory(0, packet.Length)).ConfigureAwait(false);
+                            Interlocked.Increment(ref _writtenFrameCount);
+                        }
+                    }
+                    finally
                     {
-                        await process.StandardInput.BaseStream.WriteAsync(packet.Lease.Buffer.AsMemory(0, packet.Length)).ConfigureAwait(false);
-                        Interlocked.Increment(ref _writtenFrameCount);
+                        packet.Lease.Release();
                     }
                 }
-                finally
+            }
+            catch (Exception ex)
+            {
+                // Unblock a producer waiting on a full channel if the encoder fails.
+                channel.Writer.TryComplete(ex);
+                while (channel.Reader.TryRead(out var packet))
                 {
+                    Interlocked.Decrement(ref _queueDepth);
                     packet.Lease.Release();
                 }
+                throw;
             }
         }
 
@@ -808,6 +1172,15 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
 
         public void Dispose()
         {
+            lock (_previewUiLock)
+            {
+                _previewDisposed = true;
+                _latestPreviewFrame?.Lease.Release();
+                _latestPreviewFrame = null;
+                _previewUiBuffer = null;
+                _previewBitmap = null;
+            }
+
             try
             {
                 StopRecordingAsync(fillRemaining: false).GetAwaiter().GetResult();
@@ -834,8 +1207,6 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
 
             ReleaseConvertBuffer();
             ReleaseLastFrame();
-            _previewUiBuffer = null;
-            _previewBitmap = null;
             _recordingBufferPool = null;
         }
     }
@@ -853,7 +1224,8 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         int width,
         int height,
         int frameRate,
-        CameraTransformOptions transformOptions)
+        RecordingEncoderMode encoderMode,
+        Action<string> log)
     {
         var process = new Process
         {
@@ -870,6 +1242,8 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         };
 
         process.StartInfo.ArgumentList.Add("-y");
+        process.StartInfo.ArgumentList.Add("-filter_threads");
+        process.StartInfo.ArgumentList.Add("2");
         process.StartInfo.ArgumentList.Add("-f");
         process.StartInfo.ArgumentList.Add("rawvideo");
         process.StartInfo.ArgumentList.Add("-pix_fmt");
@@ -882,20 +1256,30 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         process.StartInfo.ArgumentList.Add("-");
         process.StartInfo.ArgumentList.Add("-an");
         process.StartInfo.ArgumentList.Add("-c:v");
-        process.StartInfo.ArgumentList.Add("libx264");
-        process.StartInfo.ArgumentList.Add("-preset");
-        process.StartInfo.ArgumentList.Add("ultrafast");
-        process.StartInfo.ArgumentList.Add("-crf");
-        process.StartInfo.ArgumentList.Add("20");
-        var filter = BuildVideoFilter(transformOptions);
-        if (!string.IsNullOrWhiteSpace(filter))
+        if (encoderMode == RecordingEncoderMode.NvidiaNvenc)
         {
-            process.StartInfo.ArgumentList.Add("-vf");
-            process.StartInfo.ArgumentList.Add(filter);
+            process.StartInfo.ArgumentList.Add("h264_nvenc");
+            process.StartInfo.ArgumentList.Add("-preset");
+            process.StartInfo.ArgumentList.Add("p1");
+            process.StartInfo.ArgumentList.Add("-tune");
+            process.StartInfo.ArgumentList.Add("ll");
+            process.StartInfo.ArgumentList.Add("-rc");
+            process.StartInfo.ArgumentList.Add("constqp");
+            process.StartInfo.ArgumentList.Add("-qp");
+            process.StartInfo.ArgumentList.Add("20");
         }
-
+        else
+        {
+            process.StartInfo.ArgumentList.Add("libx264");
+            process.StartInfo.ArgumentList.Add("-preset");
+            process.StartInfo.ArgumentList.Add("ultrafast");
+            process.StartInfo.ArgumentList.Add("-crf");
+            process.StartInfo.ArgumentList.Add("20");
+        }
+        // NVENC accepts RGB input and performs color conversion on the GPU.
+        // Do not rotate full-resolution frames on the live recording path.
         process.StartInfo.ArgumentList.Add("-pix_fmt");
-        process.StartInfo.ArgumentList.Add("yuv420p");
+        process.StartInfo.ArgumentList.Add(encoderMode == RecordingEncoderMode.NvidiaNvenc ? "bgr0" : "yuv420p");
         process.StartInfo.ArgumentList.Add("-movflags");
         process.StartInfo.ArgumentList.Add("+faststart");
         process.StartInfo.ArgumentList.Add(outputPath);
@@ -907,7 +1291,13 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
             {
                 while (!process.HasExited)
                 {
-                    _ = await process.StandardError.ReadLineAsync();
+                    var line = await process.StandardError.ReadLineAsync();
+                    if (!string.IsNullOrWhiteSpace(line)
+                        && (line.Contains("error", StringComparison.OrdinalIgnoreCase)
+                            || line.Contains("failed", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        log($"FFmpeg: {line}");
+                    }
                 }
             }
             catch
@@ -916,6 +1306,109 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         });
 
         return process;
+    }
+
+    private static RecordingEncoderMode ResolveRecordingEncoder(string ffmpegPath)
+    {
+        try
+        {
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = ffmpegPath,
+                    UseShellExecute = false,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                }
+            };
+            process.StartInfo.ArgumentList.Add("-hide_banner");
+            process.StartInfo.ArgumentList.Add("-loglevel");
+            process.StartInfo.ArgumentList.Add("error");
+            process.StartInfo.ArgumentList.Add("-f");
+            process.StartInfo.ArgumentList.Add("lavfi");
+            process.StartInfo.ArgumentList.Add("-i");
+            // Current NVIDIA drivers reject 64x64 H.264 NVENC input even
+            // though the encoder is available. Probe with a supported size.
+            process.StartInfo.ArgumentList.Add("color=c=black:s=256x256:d=0.05");
+            process.StartInfo.ArgumentList.Add("-frames:v");
+            process.StartInfo.ArgumentList.Add("1");
+            process.StartInfo.ArgumentList.Add("-c:v");
+            process.StartInfo.ArgumentList.Add("h264_nvenc");
+            process.StartInfo.ArgumentList.Add("-pix_fmt");
+            process.StartInfo.ArgumentList.Add("bgr0");
+            process.StartInfo.ArgumentList.Add("-f");
+            process.StartInfo.ArgumentList.Add("null");
+            process.StartInfo.ArgumentList.Add("-");
+            process.Start();
+            var errorReadTask = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(5000))
+            {
+                TryKill(process);
+                return RecordingEncoderMode.CpuLibx264;
+            }
+
+            _ = errorReadTask.GetAwaiter().GetResult();
+            return process.ExitCode == 0
+                ? RecordingEncoderMode.NvidiaNvenc
+                : RecordingEncoderMode.CpuLibx264;
+        }
+        catch
+        {
+            return RecordingEncoderMode.CpuLibx264;
+        }
+    }
+
+    private static string GetRecordingEncoderName(RecordingEncoderMode encoderMode) =>
+        encoderMode == RecordingEncoderMode.NvidiaNvenc ? "NVIDIA NVENC" : "CPU libx264";
+
+    private sealed class RecordingDiagnosticProgress : IProgress<string>
+    {
+        private static readonly object FileLock = new();
+        private readonly IProgress<string>? _inner;
+        private readonly string _logPath;
+
+        public RecordingDiagnosticProgress(IProgress<string>? inner)
+        {
+            _inner = inner;
+            var logDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "Logs");
+            Directory.CreateDirectory(logDirectory);
+            _logPath = Path.Combine(logDirectory, $"camera-recording-{DateTime.Now:yyyyMMdd}.log");
+        }
+
+        public void Report(string value)
+        {
+            _inner?.Report(value);
+            try
+            {
+                lock (FileLock)
+                {
+                    File.AppendAllText(
+                        _logPath,
+                        $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {value}{Environment.NewLine}");
+                }
+            }
+            catch
+            {
+                // Diagnostics must never interrupt recording.
+            }
+        }
+    }
+
+    internal static IReadOnlyList<string> BuildFinalizeArguments(string input, string output,
+        CameraTransformOptions transformOptions, bool useNvenc)
+    {
+        var arguments = new List<string>
+        {
+            "-y", "-hide_banner", "-loglevel", "error", "-filter_threads", "2", "-i", input,
+            "-an", "-vf", BuildVideoFilter(transformOptions), "-fps_mode", "passthrough",
+            "-c:v", useNvenc ? "h264_nvenc" : "libx264", "-preset", useNvenc ? "p1" : "ultrafast"
+        };
+        arguments.AddRange(useNvenc
+            ? new[] { "-rc", "constqp", "-qp", "18" }
+            : new[] { "-crf", "18" });
+        arguments.AddRange(new[] { "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-progress", "pipe:1", output });
+        return arguments;
     }
 
     private static string BuildVideoFilter(CameraTransformOptions transformOptions)
@@ -962,6 +1455,23 @@ public sealed class DahengCameraRecordingService : ICameraRecordingService
         }
         catch
         {
+        }
+    }
+
+    private static void SetRequiredEnum(IGXFeatureControl featureControl, string featureName, string value)
+    {
+        if (!featureControl.IsImplemented(featureName) || !featureControl.IsWritable(featureName))
+        {
+            throw new InvalidOperationException($"大恒相机不支持外部触发参数 {featureName}。");
+        }
+
+        try
+        {
+            featureControl.GetEnumFeature(featureName).SetValue(value);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException($"大恒相机外部触发参数 {featureName}={value} 设置失败。", ex);
         }
     }
 

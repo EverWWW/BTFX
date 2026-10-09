@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <!-- 版本信息 -->
@@ -49,6 +50,7 @@
     <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20260302" />
     <PackageReference Include="OpenCvSharp4.WpfExtensions" Version="4.13.0.20260427" />
     <PackageReference Include="System.Management" Version="10.0.0" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.1" />
 
     <!-- 图表库 -->
     <PackageReference Include="OxyPlot.Wpf" Version="2.2.0" />
@@ -62,6 +64,9 @@
   </ItemGroup>
 
   <!-- 项目引用 -->
+  <ItemGroup>
+    <ProjectReference Include="..\Sunnyou.Interconnection\Sunnyou.Interconnection.csproj" />
+  </ItemGroup>
 
   <!-- 资源文件 -->
   <ItemGroup>
@@ -228,6 +233,11 @@
     <None Update="Data\Config\report-reference-ranges.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Update="Native\Dame3000N\DAME3000N_64.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <TargetPath>DAME3000N_64.dll</TargetPath>
     </None>
     <None Update="gait_analysis_gpu\Config_front.toml">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>

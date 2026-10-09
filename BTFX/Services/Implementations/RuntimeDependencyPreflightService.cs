@@ -69,6 +69,15 @@ public sealed class RuntimeDependencyPreflightService : IRuntimeDependencyPrefli
             {
                 issues.Add(new(RuntimeDependencyIssueCode.DahengRuntimeUnavailable, GetRootMessage(ex)));
             }
+
+            if (settings.ResolveDahengSyncMode() == DahengCameraSyncMode.DameE3014Nh)
+            {
+                var triggerRuntimePath = Path.Combine(_baseDirectory, "DAME3000N_64.dll");
+                if (!File.Exists(triggerRuntimePath))
+                {
+                    issues.Add(new(RuntimeDependencyIssueCode.DameTriggerRuntimeMissing, triggerRuntimePath));
+                }
+            }
         }
 
         return new RuntimeDependencyCheckResult(issues);

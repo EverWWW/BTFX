@@ -52,7 +52,16 @@ public class SettingsService : ISettingsService
             {
                 var json = File.ReadAllText(_configFilePath);
                 CurrentSettings = JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings();
-                if (EnsureDefaultSettings())
+                using var configuration = JsonDocument.Parse(json);
+                var isInterconnectionSwitchMissing = !configuration.RootElement.TryGetProperty("HLHT", out _);
+                if (isInterconnectionSwitchMissing)
+                {
+                    var statePath = Path.Combine(AppContext.BaseDirectory, "Data", "Interconnection", "authorization-state.json");
+                    CurrentSettings.InterconnectionEnabled = CurrentSettings.FourG?.Enabled == true
+                        || File.Exists(statePath) || File.Exists(statePath + ".bak");
+                }
+                var isFourGConfigurationMissing = !json.Contains("\"fourG\"", StringComparison.Ordinal);
+                if (EnsureDefaultSettings() || isFourGConfigurationMissing || isInterconnectionSwitchMissing)
                 {
                     SaveSettings();
                 }
@@ -120,6 +129,12 @@ public class SettingsService : ISettingsService
                  "V1.0.0.20260714_alpha01")
         {
             CurrentSettings.ProductInfo.InternalVersion = Constants.VERSION_INTERNAL;
+            changed = true;
+        }
+
+        if (CurrentSettings.FourG == null)
+        {
+            CurrentSettings.FourG = new FourGSettings();
             changed = true;
         }
 

@@ -55,6 +55,24 @@ public sealed class RuntimeDependencyPreflightTests : IDisposable
         Assert.Contains("Galaxy SDK runtime missing", issue.Detail, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CheckCamera_HardwareTriggerRequiresDameRuntime()
+    {
+        CreateFile(Path.Combine(_root, "ffmpeg", "ffmpeg.exe"));
+        var service = new RuntimeDependencyPreflightService(_root, () => { });
+        var settings = new CameraCaptureSettings
+        {
+            DeviceType = CameraCaptureSettings.DeviceTypeDaheng,
+            DahengSyncMode = CameraCaptureSettings.DahengSyncModeDameE3014Nh
+        };
+
+        var result = service.CheckCamera(settings);
+
+        var issue = Assert.Single(result.Issues);
+        Assert.Equal(RuntimeDependencyIssueCode.DameTriggerRuntimeMissing, issue.Code);
+        Assert.EndsWith("DAME3000N_64.dll", issue.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
     private string CreateCompleteAnalysisEnvironment()
     {
         CreateFile(Path.Combine(_root, "ffmpeg", "ffmpeg.exe"));

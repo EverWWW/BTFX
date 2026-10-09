@@ -20,6 +20,7 @@ public static class RuntimeDependencyMessages
         RuntimeDependencyIssueCode.AlgorithmExecutableMissing => "RuntimeDependency.AlgorithmExecutableMissing",
         RuntimeDependencyIssueCode.AlgorithmRuntimeMissing => "RuntimeDependency.AlgorithmRuntimeMissing",
         RuntimeDependencyIssueCode.DahengRuntimeUnavailable => "RuntimeDependency.DahengRuntimeUnavailable",
+        RuntimeDependencyIssueCode.DameTriggerRuntimeMissing => "RuntimeDependency.DameTriggerRuntimeMissing",
         _ => "RuntimeDependency.Unknown"
     };
 }

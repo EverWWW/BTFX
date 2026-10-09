@@ -30,6 +30,13 @@ public sealed class CameraCaptureSettingsService : ICameraCaptureSettingsService
             var json = File.ReadAllText(SettingsPath);
             var settings = JsonSerializer.Deserialize<CameraCaptureSettings>(json, JsonOptions) ?? new CameraCaptureSettings();
             settings.NormalizeDeviceType();
+            if (!json.Contains($"\"{nameof(CameraCaptureSettings.DahengSyncMode)}\"", StringComparison.Ordinal)
+                || !json.Contains($"\"{nameof(CameraCaptureSettings.DameTrigger)}\"", StringComparison.Ordinal)
+                || !json.Contains($"\"{nameof(CameraCaptureSettings.LimitDahengHighFrameRateResolution)}\"", StringComparison.Ordinal))
+            {
+                Save(settings);
+            }
+
             return settings;
         }
         catch

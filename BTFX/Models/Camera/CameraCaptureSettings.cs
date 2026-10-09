@@ -6,6 +6,10 @@ public sealed class CameraCaptureSettings
 
     public const string DeviceTypeDaheng = "DAHENG";
 
+    public const string DahengSyncModeSoftware = "SOFTWARE";
+
+    public const string DahengSyncModeDameE3014Nh = "DAME_E3014NH";
+
     public string DeviceType { get; set; } = DeviceTypeYunxi;
 
     public CameraCaptureBackend Backend { get; set; } = CameraCaptureBackend.DirectShow;
@@ -18,11 +22,32 @@ public sealed class CameraCaptureSettings
 
     public string DahengFrontCameraSerialNumber { get; set; } = string.Empty;
 
+    public string DahengSyncMode { get; set; } = DahengSyncModeSoftware;
+
+    public DameTriggerSettings DameTrigger { get; set; } = new();
+
     public CameraCaptureMode LastMode { get; set; } = CameraCaptureMode.Dual;
 
     public string Resolution { get; set; } = "3840x2160";
 
     public int FrameRate { get; set; } = 60;
+
+    public bool LimitDahengHighFrameRateResolution { get; set; }
+
+    public bool IsResolutionAllowed(string resolution, int frameRate)
+    {
+        if (!LimitDahengHighFrameRateResolution || ResolveBackend() != CameraCaptureBackend.Daheng || frameRate < 90)
+        {
+            return true;
+        }
+
+        var dimensions = resolution.Split('x');
+        return dimensions.Length == 2
+            && int.TryParse(dimensions[0], out var width)
+            && int.TryParse(dimensions[1], out var height)
+            && Math.Max(width, height) <= 1920
+            && Math.Min(width, height) <= 1080;
+    }
 
     public int DurationSeconds { get; set; } = 10;
 
@@ -51,6 +76,17 @@ public sealed class CameraCaptureSettings
     {
         DeviceType = ResolveBackend() == CameraCaptureBackend.Daheng ? DeviceTypeDaheng : DeviceTypeYunxi;
         Backend = ResolveBackend();
+        DahengSyncMode = ResolveDahengSyncMode() == DahengCameraSyncMode.DameE3014Nh
+            ? DahengSyncModeDameE3014Nh
+            : DahengSyncModeSoftware;
+        DameTrigger ??= new DameTriggerSettings();
+    }
+
+    public DahengCameraSyncMode ResolveDahengSyncMode()
+    {
+        return string.Equals(DahengSyncMode, DahengSyncModeDameE3014Nh, StringComparison.OrdinalIgnoreCase)
+            ? DahengCameraSyncMode.DameE3014Nh
+            : DahengCameraSyncMode.Software;
     }
 }
 
@@ -58,6 +94,31 @@ public enum CameraCaptureBackend
 {
     DirectShow,
     Daheng
+}
+
+public enum DahengCameraSyncMode
+{
+    Software,
+    DameE3014Nh
+}
+
+public sealed class DameTriggerSettings
+{
+    public string IpAddress { get; set; } = "192.168.2.80";
+
+    public int Port { get; set; } = 502;
+
+    public int OutputChannel { get; set; } = 15;
+
+    public int ConnectTimeoutMs { get; set; } = 3000;
+
+    public string TriggerSource { get; set; } = "Line0";
+
+    public string TriggerActivation { get; set; } = "FallingEdge";
+
+    public uint PulseWidthUnitsPerSecond { get; set; } = 10_000;
+
+    public uint HighLevelWidthUnits { get; set; } = 10;
 }
 
 public enum CameraCaptureMode

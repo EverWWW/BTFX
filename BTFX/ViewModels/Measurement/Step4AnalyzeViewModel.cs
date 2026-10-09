@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Globalization;
+using Sunnyou.Interconnection;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -32,6 +33,7 @@ public partial class Step4AnalyzeViewModel : ObservableObject
     private readonly ISettingsService _settingsService;
     private readonly ILocalizationService _localizationService;
     private readonly IRuntimeDependencyPreflightService _runtimeDependencyPreflightService;
+    private readonly IFourGInterconnectionService _fourGInterconnectionService;
     private readonly AnalysisReportCoordinator _analysisReportCoordinator;
     private readonly ILogHelper? _logHelper;
 
@@ -552,6 +554,7 @@ public partial class Step4AnalyzeViewModel : ObservableObject
         ISettingsService settingsService,
         ILocalizationService localizationService,
         IRuntimeDependencyPreflightService runtimeDependencyPreflightService,
+        IFourGInterconnectionService fourGInterconnectionService,
         AnalysisReportCoordinator analysisReportCoordinator,
         ILogHelper? logHelper = null)
     {
@@ -561,6 +564,7 @@ public partial class Step4AnalyzeViewModel : ObservableObject
         _settingsService = settingsService;
         _localizationService = localizationService;
         _runtimeDependencyPreflightService = runtimeDependencyPreflightService;
+        _fourGInterconnectionService = fourGInterconnectionService;
         _analysisReportCoordinator = analysisReportCoordinator;
         _logHelper = logHelper;
 
@@ -782,6 +786,8 @@ public partial class Step4AnalyzeViewModel : ObservableObject
             return;
         }
 
+        var fourGAnalysisStarted = false;
+        var analysisCompletedNormally = false;
         try
         {
             var runtimeCheck = _runtimeDependencyPreflightService.CheckAnalysis(
@@ -796,6 +802,15 @@ public partial class Step4AnalyzeViewModel : ObservableObject
             {
                 return;
             }
+
+            var accessDecision = _fourGInterconnectionService.TryBeginAnalysis();
+            if (!accessDecision.IsAllowed)
+            {
+                await ShowFourGAccessDeniedAsync(accessDecision.DenialReason);
+                return;
+            }
+
+            fourGAnalysisStarted = true;
 
             // 切换到运行状态
             AnalysisState = AnalysisState.Running;
@@ -840,6 +855,7 @@ public partial class Step4AnalyzeViewModel : ObservableObject
 
             if (result.Success)
             {
+                analysisCompletedNormally = true;
                 await OnAnalysisCompletedAsync(result);
             }
             else
@@ -864,9 +880,39 @@ public partial class Step4AnalyzeViewModel : ObservableObject
         }
         finally
         {
+            if (fourGAnalysisStarted)
+            {
+                _fourGInterconnectionService.NotifyAnalysisFinished(analysisCompletedNormally);
+            }
+
             _analysisCts?.Dispose();
             _analysisCts = null;
         }
+    }
+
+    private async Task ShowFourGAccessDeniedAsync(FourGAccessDenialReason reason)
+    {
+        var messageKey = reason switch
+        {
+            FourGAccessDenialReason.ModuleOffline => "FourG.Access.ModuleOffline",
+            FourGAccessDenialReason.PlatformOffline => "FourG.Access.PlatformOffline",
+            FourGAccessDenialReason.DeviceLocked => "FourG.Access.DeviceLocked",
+            FourGAccessDenialReason.AuthorizationStateUnavailable => "FourG.Access.StateUnavailable",
+            _ => "FourG.Access.Unavailable"
+        };
+
+        await MaterialDesignThemes.Wpf.DialogHost.Show(
+            new Views.Dialogs.ConfirmDialog
+            {
+                DataContext = new ConfirmDialogViewModel
+                {
+                    Title = L("FourG.Access.Title"),
+                    Message = L(messageKey),
+                    ConfirmText = L("Confirm"),
+                    IsCancelVisible = false
+                }
+            },
+            "RootDialog");
     }
 
     private bool CanStartAnalyze() => IsReady && AllPrerequisitesMet;

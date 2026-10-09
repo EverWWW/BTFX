@@ -2,6 +2,46 @@ using System.Buffers;
 
 namespace BTFX.Services.Implementations;
 
+internal static class DahengRecordingPreviewPixels
+{
+    internal static (int Width, int Height) GetSize(int width, int height, bool rotated)
+    {
+        var scale = Math.Min(1d, 640d / Math.Max(width, height));
+        var previewWidth = Math.Max(1, (int)Math.Round(width * scale));
+        var previewHeight = Math.Max(1, (int)Math.Round(height * scale));
+        return rotated ? (previewHeight, previewWidth) : (previewWidth, previewHeight);
+    }
+
+    internal static void Copy(byte[] source, int width, int height, int stride,
+        byte[] output, int outputWidth, int outputHeight, bool rotated, bool flipped)
+    {
+        var transformedWidth = rotated ? height : width;
+        var transformedHeight = rotated ? width : height;
+        // Sample directly from the full frame, without allocating a full-sized rotated copy.
+        // Flip matches the existing recording filter: vertical flip after clockwise rotation.
+        for (var y = 0; y < outputHeight; y++)
+        {
+            var transformedY = y * transformedHeight / outputHeight;
+            if (flipped)
+            {
+                transformedY = transformedHeight - 1 - transformedY;
+            }
+
+            for (var x = 0; x < outputWidth; x++)
+            {
+                var transformedX = x * transformedWidth / outputWidth;
+                var sourceX = rotated ? transformedY : transformedX;
+                var sourceY = rotated ? height - 1 - transformedX : transformedY;
+                var sourceIndex = sourceY * stride + sourceX * 3;
+                var targetIndex = (y * outputWidth + x) * 3;
+                output[targetIndex] = source[sourceIndex];
+                output[targetIndex + 1] = source[sourceIndex + 1];
+                output[targetIndex + 2] = source[sourceIndex + 2];
+            }
+        }
+    }
+}
+
 internal sealed class DahengSdkLifetime : IDisposable
 {
     private readonly object _syncRoot = new();
