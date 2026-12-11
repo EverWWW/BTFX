@@ -240,6 +240,12 @@ public partial class SettingsViewModel : ObservableObject
                     }
 
                     [RelayCommand]
+                    private async Task OpenCameraDisplayParametersAsync()
+                    {
+                        await DialogHost.Show(new Views.Dialogs.CameraDisplayParametersDialog(_localizationService), "RootDialog");
+                    }
+
+                    [RelayCommand]
                     private async Task OpenDahengCameraTestDialogAsync()
                     {
                         if (App.Services is null)

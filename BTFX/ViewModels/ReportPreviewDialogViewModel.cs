@@ -431,6 +431,10 @@ public partial class ReportPreviewDialogViewModel : ObservableObject, IDisposabl
 
             AddClinicalParameterSection(document, L("Report.Section.Kinematic"), L("ReportPreview.Description.Kinematic"),
                 kinematicItems);
+            if (data.FrontalPlaneEstimates is { } estimates)
+            {
+                AddFrontalPlaneSection(document, estimates);
+            }
         }
 
         if (IncludeTrunkPelvisParameters && data.IsDualVideoMode)
@@ -601,6 +605,79 @@ public partial class ReportPreviewDialogViewModel : ObservableObject, IDisposabl
         AddSectionTitle(document, title);
         AddNoteBox(document, description);
         AddParameterMatrix(document, items);
+    }
+
+    private void AddFrontalPlaneSection(FlowDocument document, JsonObject estimates)
+    {
+        AddSectionTitle(document, L("Report.Frontal.Title"));
+        AddNoteBox(document, L("Report.Frontal.Note"));
+        var table = new Table { CellSpacing = 0 };
+        foreach (var width in new[] { 1d, 2d })
+        {
+            table.Columns.Add(new TableColumn { Width = new GridLength(width, GridUnitType.Star) });
+        }
+        var rows = new TableRowGroup();
+        table.RowGroups.Add(rows);
+        var header = new TableRow();
+        AddHeaderCell(header, L("ReportPreview.Table.Metric"));
+        AddHeaderCell(header, L("ReportPreview.Table.Result"));
+        rows.Rows.Add(header);
+
+        foreach (var (metric, title) in new[] { ("hip", "Report.Frontal.Hip"), ("ankle", "Report.Frontal.Ankle") })
+        {
+            var sides = estimates[metric] as JsonObject;
+            var row = new TableRow();
+            AddBodyCell(row, L(title), false);
+            AddBodyCell(row, FormatFrontalEstimate(sides, metric), false);
+            rows.Rows.Add(row);
+        }
+
+        document.Blocks.Add(table);
+    }
+
+    private string FormatFrontalEstimate(JsonObject? sides, string metric)
+    {
+        var left = sides?["left"] as JsonObject;
+        var right = sides?["right"] as JsonObject;
+        var statuses = new[] { left?["status"]?.ToString(), right?["status"]?.ToString() };
+        if (metric == "hip")
+        {
+            var hasAdduction = statuses.Any(status => status is "adduction_tendency" or "adduction_observed");
+            var hasAbduction = statuses.Any(status => status is "abduction_tendency" or "abduction_observed");
+            if ((hasAdduction && hasAbduction) || statuses.Contains("variable_tendency"))
+                return L("Report.Frontal.ConflictingDirections");
+            if (hasAdduction)
+                return L(statuses.Contains("adduction_tendency") ? "Report.Frontal.Adduction" : "Report.Frontal.AdductionObserved");
+            if (hasAbduction)
+                return L(statuses.Contains("abduction_tendency") ? "Report.Frontal.Abduction" : "Report.Frontal.AbductionObserved");
+            if (statuses.Contains("no_consistent_tendency"))
+                return L("Report.Frontal.NoConsistent");
+        }
+        else
+        {
+            if (statuses.Contains("variable_projected_tilt"))
+                return L("Report.Frontal.VariableProjectedTilt");
+            if (statuses.Contains("projected_tilt_observed"))
+                return L("Report.Frontal.ProjectedTiltObserved");
+            if (statuses.Contains("no_sustained_projected_tilt"))
+                return L("Report.Frontal.NoSustainedProjectedTilt");
+        }
+
+        var leftReason = left?["reason"]?.ToString();
+        var rightReason = right?["reason"]?.ToString();
+        if (leftReason == "ankle_method_unvalidated" || rightReason == "ankle_method_unvalidated")
+            return L("Report.Frontal.LegacyFoot");
+
+        var reason = (leftReason ?? rightReason) switch
+        {
+            "front_data_unavailable" => "FrontUnavailable",
+            "timelines_not_aligned" => "Alignment",
+            "insufficient_cycles" => "InsufficientCycles",
+            "insufficient_foot_data" => "InsufficientFoot",
+            _ => "NoObservation"
+        };
+
+        return L("Report.Frontal." + reason);
     }
 
     private static void AddSectionTitle(FlowDocument document, string title)
@@ -1303,6 +1380,7 @@ internal sealed class ReportAnalysisSnapshot
     public double? SymmetryScore { get; private set; }
     public List<ReportAngleFrame> AngleFrames { get; } = [];
     public bool IsDualVideoMode { get; private set; }
+    public JsonObject? FrontalPlaneEstimates { get; private set; }
 
     public static ReportAnalysisSnapshot From(Report report)
     {
@@ -1374,6 +1452,13 @@ internal sealed class ReportAnalysisSnapshot
         if (root is null)
         {
             return;
+        }
+
+        if (root["frontal_plane_estimates"] is JsonObject estimates
+            && estimates["method"]?.ToString() is ("frontal_2d_v1" or "frontal_2d_v2")
+            && estimates["phase"]?.ToString() == "stance")
+        {
+            FrontalPlaneEstimates = estimates;
         }
 
         var videoInfo = root["video_info"] as JsonObject;

@@ -10,12 +10,12 @@ public static class Constants
     /// <summary>
     /// 发布版本号（显示在主界面、登录界面）
     /// </summary>
-    public const string VERSION_DISPLAY = "V1";
+    public const string VERSION_DISPLAY = "V2.0";
 
     /// <summary>
     /// 完整版本号（显示在"关于我们"界面）
     /// </summary>
-    public const string VERSION_FULL = "V1.0.0.1";
+    public const string VERSION_FULL = "V2.0.0.0";
 
     /// <summary>
     /// 版权声明（显示在"关于我们"界面）
@@ -25,7 +25,7 @@ public static class Constants
     /// <summary>
     /// 内部版本号（用于开发测试）
     /// </summary>
-    public const string VERSION_INTERNAL = "V1.0.0.20260725_alpha01";
+    public const string VERSION_INTERNAL = "V2.0.0.20261124_alpha01";
 
     #endregion
 

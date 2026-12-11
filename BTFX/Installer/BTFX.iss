@@ -5,7 +5,7 @@
 
 #define MyAppName "步态信息采集系统"
 #define MyAppNameEn "Gait Information Collection System"
-#define MyAppVersion "1.0.0.1"
+#define MyAppVersion "2.0.0.0"
 #define MyAppPublisher "BTFX Team"
 #define MyAppURL "https://github.com/EverWWW/BTFX"
 #define MyAppExeName "BTFX.exe"

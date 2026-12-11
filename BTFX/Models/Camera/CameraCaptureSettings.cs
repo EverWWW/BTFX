@@ -36,13 +36,14 @@ public sealed class CameraCaptureSettings
 
     public bool IsResolutionAllowed(string resolution, int frameRate)
     {
-        if (!LimitDahengHighFrameRateResolution || ResolveBackend() != CameraCaptureBackend.Daheng || frameRate < 90)
+        if (!LimitDahengHighFrameRateResolution || ResolveBackend() != CameraCaptureBackend.Daheng || frameRate <= 30)
         {
             return true;
         }
 
         var dimensions = resolution.Split('x');
-        return dimensions.Length == 2
+        return frameRate <= 60
+            && dimensions.Length == 2
             && int.TryParse(dimensions[0], out var width)
             && int.TryParse(dimensions[1], out var height)
             && Math.Max(width, height) <= 1920

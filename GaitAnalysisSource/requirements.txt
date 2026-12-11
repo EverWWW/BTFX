@@ -1,0 +1,9 @@
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+numpy==1.26.4
+onnxruntime_gpu==1.23.2
+pandas==2.3.3
+scipy==1.15.3
+sports2d==0.8.30
+toml==0.10.2
+torch==2.11.0+cu128

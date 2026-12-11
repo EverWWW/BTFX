@@ -124,12 +124,27 @@ public class SettingsService : ISettingsService
             CurrentSettings.ProductInfo = new ProductInfoSettings();
             changed = true;
         }
-        else if (CurrentSettings.ProductInfo.InternalVersion is
-                 "V1.0.0.20260626_alpha01" or
-                 "V1.0.0.20260714_alpha01")
+        else
         {
-            CurrentSettings.ProductInfo.InternalVersion = Constants.VERSION_INTERNAL;
-            changed = true;
+            var productInfo = CurrentSettings.ProductInfo;
+            if (productInfo.ReleaseVersion?.Trim() is "V1" or "V1.0")
+            {
+                productInfo.ReleaseVersion = Constants.VERSION_DISPLAY;
+                changed = true;
+            }
+            if (productInfo.SoftwareVersion?.Trim() is "V1.0" or "V1.0.0.0" or "V1.0.0.1")
+            {
+                productInfo.SoftwareVersion = Constants.VERSION_FULL;
+                changed = true;
+            }
+            if (productInfo.InternalVersion is
+                "V1.0.0.20260626_alpha01" or
+                "V1.0.0.20260714_alpha01" or
+                "V1.0.0.20260725_alpha01")
+            {
+                productInfo.InternalVersion = Constants.VERSION_INTERNAL;
+                changed = true;
+            }
         }
 
         if (CurrentSettings.FourG == null)

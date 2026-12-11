@@ -168,8 +168,13 @@
                             CornerRadius="8">
                             <Image
                                 RenderOptions.BitmapScalingMode="HighQuality"
-                                Source="/Resources/Images/Device/deviceImage.jpeg"
-                                Stretch="Uniform" />
+                                Stretch="Uniform">
+                                <Image.Source>
+                                    <BitmapImage
+                                        DecodePixelWidth="1920"
+                                        UriSource="/Resources/Images/Device/deviceImage.jpeg" />
+                                </Image.Source>
+                            </Image>
                         </Border>
 
                         <Button

@@ -211,6 +211,14 @@
                             Background="#E4004A"
                             CornerRadius="2" />
                         <TextBlock Style="{StaticResource SettingsSectionTitleTextStyle}" Text="{DynamicResource DeviceParameterSettings}" />
+                        <Button
+                            Width="110"
+                            Height="36"
+                            Margin="20,0,0,0"
+                            Command="{Binding OpenCameraDisplayParametersCommand}"
+                            Content="{DynamicResource CameraDisplayParameters.Open}"
+                            FontSize="16"
+                            Style="{StaticResource SettingsSecondaryButtonStyle}" />
                     </StackPanel>
 
                     <Grid Grid.Row="1" Margin="0,26,0,0" VerticalAlignment="Center">

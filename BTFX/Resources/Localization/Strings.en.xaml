@@ -847,6 +847,8 @@
     <system:String x:Key="DataManagement.ImportCanceled">Import canceled.</system:String>
     <system:String x:Key="DataManagement.SelectExportFirst">Please select records to export first.</system:String>
     <system:String x:Key="DataManagement.OpenDetailFailedFormat">Failed to open detail dialog: {0}</system:String>
+    <system:String x:Key="DataManagement.EditMeasurementTitle">Edit Measurement Record</system:String>
+    <system:String x:Key="DataManagement.UpdateRemarkFailed">Could not save the remark. Check that the record still exists and is not being analyzed, then try again.</system:String>
     <system:String x:Key="DataManagement.ResumeFailedFormat">Failed to resume processing: {0}</system:String>
     <system:String x:Key="Total">Total</system:String>
     <system:String x:Key="RecordsSelected">records, selected</system:String>
@@ -1564,4 +1566,37 @@
     <system:String x:Key="FourG.Access.StateUnavailable">Local authorization data cannot be read or saved. Analysis is unavailable. Please contact technical support.</system:String>
     <system:String x:Key="FourG.Access.Unavailable">The device authorization status cannot be confirmed. Please try again later.</system:String>
 
+    <system:String x:Key="CameraDisplayParameters.Open">Settings</system:String>
+    <system:String x:Key="CameraDisplayParameters.Title">Camera Parameter Settings</system:String>
+    <system:String x:Key="CameraDisplayParameters.LocalOnly">Values are saved locally for display only and do not control the camera.</system:String>
+    <system:String x:Key="CameraDisplayParameters.Brightness">Brightness</system:String>
+    <system:String x:Key="CameraDisplayParameters.Contrast">Contrast</system:String>
+    <system:String x:Key="CameraDisplayParameters.Sharpness">Sharpness</system:String>
+    <system:String x:Key="CameraDisplayParameters.Gamma">Gamma</system:String>
+    <system:String x:Key="CameraDisplayParameters.WhiteBalance">White balance</system:String>
+    <system:String x:Key="CameraDisplayParameters.Saturation">Saturation</system:String>
+    <system:String x:Key="CameraDisplayParameters.Focus">Focus</system:String>
+    <system:String x:Key="CameraDisplayParameters.InvalidValue">Enter an integer from {0} to {1}</system:String>
+    <system:String x:Key="CameraDisplayParameters.InvalidStep">Use steps of {0}</system:String>
+    <system:String x:Key="CameraDisplayParameters.LoadWarning">Some local settings could not be read. Defaults are shown for those values.</system:String>
+    <system:String x:Key="CameraDisplayParameters.SaveError">Could not save. Check the configuration folder and try again.</system:String>
+    <system:String x:Key="Report.Frontal.Title">Frontal-plane motion trends</system:String>
+    <system:String x:Key="Report.Frontal.Note">Based on stance-phase video landmarks for observational review.</system:String>
+    <system:String x:Key="Report.Frontal.Hip">Hip adduction / abduction</system:String>
+    <system:String x:Key="Report.Frontal.Ankle">Ankle inversion / eversion</system:String>
+    <system:String x:Key="Report.Frontal.Adduction">Adduction tendency</system:String>
+    <system:String x:Key="Report.Frontal.Abduction">Abduction tendency</system:String>
+    <system:String x:Key="Report.Frontal.NoConsistent">No sustained adduction or abduction trend was observed in the evaluable segments.</system:String>
+    <system:String x:Key="Report.Frontal.AdductionObserved">Signs of adduction were observed in an evaluable segment.</system:String>
+    <system:String x:Key="Report.Frontal.AbductionObserved">Signs of abduction were observed in an evaluable segment.</system:String>
+    <system:String x:Key="Report.Frontal.ConflictingDirections">Hip movement direction varied across evaluable segments.</system:String>
+    <system:String x:Key="Report.Frontal.VariableProjectedTilt">Visible ankle tilt direction varied across evaluable segments.</system:String>
+    <system:String x:Key="Report.Frontal.ProjectedTiltObserved">Sustained visible tilt was observed; review the video to confirm.</system:String>
+    <system:String x:Key="Report.Frontal.NoSustainedProjectedTilt">No sustained same-direction tilt was observed in the evaluable segments.</system:String>
+    <system:String x:Key="Report.Frontal.LegacyFoot">This older result has no ankle tilt finding. Run a new analysis to obtain one.</system:String>
+    <system:String x:Key="Report.Frontal.NoObservation">No usable observations were recorded.</system:String>
+    <system:String x:Key="Report.Frontal.FrontUnavailable">No trend was reported because usable front-view data was unavailable.</system:String>
+    <system:String x:Key="Report.Frontal.Alignment">No trend was reported because the front and side video timelines do not match.</system:String>
+    <system:String x:Key="Report.Frontal.InsufficientCycles">No trend was reported because no usable stance segment was available.</system:String>
+    <system:String x:Key="Report.Frontal.InsufficientFoot">Too few usable foot landmarks. Review the video.</system:String>
 </ResourceDictionary>

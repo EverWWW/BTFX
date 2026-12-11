@@ -848,6 +848,8 @@
     <system:String x:Key="DataManagement.ImportCanceled">导入已取消。</system:String>
     <system:String x:Key="DataManagement.SelectExportFirst">请先选择要导出的记录。</system:String>
     <system:String x:Key="DataManagement.OpenDetailFailedFormat">打开详情弹窗失败：{0}</system:String>
+    <system:String x:Key="DataManagement.EditMeasurementTitle">编辑测量记录</system:String>
+    <system:String x:Key="DataManagement.UpdateRemarkFailed">备注未能保存。请确认记录仍存在且未在分析，再试一次。</system:String>
     <system:String x:Key="DataManagement.ResumeFailedFormat">继续处理失败：{0}</system:String>
     <system:String x:Key="Total">共</system:String>
     <system:String x:Key="RecordsSelected">条，已选</system:String>
@@ -1564,4 +1566,37 @@
     <system:String x:Key="FourG.Access.StateUnavailable">本地授权状态无法读取或保存，暂时无法开始分析。请联系技术支持。</system:String>
     <system:String x:Key="FourG.Access.Unavailable">暂时无法确认设备授权状态，请稍后重试。</system:String>
 
+    <system:String x:Key="CameraDisplayParameters.Open">设置</system:String>
+    <system:String x:Key="CameraDisplayParameters.Title">相机详细参数设置</system:String>
+    <system:String x:Key="CameraDisplayParameters.LocalOnly">仅保存本地显示值，不控制相机。</system:String>
+    <system:String x:Key="CameraDisplayParameters.Brightness">亮度</system:String>
+    <system:String x:Key="CameraDisplayParameters.Contrast">对比度</system:String>
+    <system:String x:Key="CameraDisplayParameters.Sharpness">锐利度</system:String>
+    <system:String x:Key="CameraDisplayParameters.Gamma">伽玛</system:String>
+    <system:String x:Key="CameraDisplayParameters.WhiteBalance">白平衡</system:String>
+    <system:String x:Key="CameraDisplayParameters.Saturation">饱和度</system:String>
+    <system:String x:Key="CameraDisplayParameters.Focus">聚焦</system:String>
+    <system:String x:Key="CameraDisplayParameters.InvalidValue">需为 {0}～{1} 的整数</system:String>
+    <system:String x:Key="CameraDisplayParameters.InvalidStep">步进为 {0}</system:String>
+    <system:String x:Key="CameraDisplayParameters.LoadWarning">部分本地设置无法读取，已显示默认值。</system:String>
+    <system:String x:Key="CameraDisplayParameters.SaveError">保存失败，请检查配置目录后重试。</system:String>
+    <system:String x:Key="Report.Frontal.Title">正面运动趋势</system:String>
+    <system:String x:Key="Report.Frontal.Note">基于支撑期视频关键点，仅供观察复核。</system:String>
+    <system:String x:Key="Report.Frontal.Hip">髋部内收／外展</system:String>
+    <system:String x:Key="Report.Frontal.Ankle">足踝内翻／外翻</system:String>
+    <system:String x:Key="Report.Frontal.Adduction">呈内收趋势</system:String>
+    <system:String x:Key="Report.Frontal.Abduction">呈外展趋势</system:String>
+    <system:String x:Key="Report.Frontal.NoConsistent">可评估片段未见持续内收或外展趋势</system:String>
+    <system:String x:Key="Report.Frontal.AdductionObserved">可评估片段呈内收迹象</system:String>
+    <system:String x:Key="Report.Frontal.AbductionObserved">可评估片段呈外展迹象</system:String>
+    <system:String x:Key="Report.Frontal.ConflictingDirections">可评估片段的髋部偏向不一致</system:String>
+    <system:String x:Key="Report.Frontal.VariableProjectedTilt">可评估片段的足踝倾斜方向不一致</system:String>
+    <system:String x:Key="Report.Frontal.ProjectedTiltObserved">观察到持续同向倾斜，建议结合视频复核</system:String>
+    <system:String x:Key="Report.Frontal.NoSustainedProjectedTilt">可评估片段未见持续同向倾斜迹象</system:String>
+    <system:String x:Key="Report.Frontal.LegacyFoot">旧结果未记录足踝倾斜结论，可重新分析</system:String>
+    <system:String x:Key="Report.Frontal.NoObservation">未记录可用于判读的观察数据</system:String>
+    <system:String x:Key="Report.Frontal.FrontUnavailable">缺少有效正面画面，未生成趋势结论</system:String>
+    <system:String x:Key="Report.Frontal.Alignment">正侧面视频时间轴不匹配，未生成趋势结论</system:String>
+    <system:String x:Key="Report.Frontal.InsufficientCycles">缺少有效支撑期片段，未生成趋势结论</system:String>
+    <system:String x:Key="Report.Frontal.InsufficientFoot">足部关键点不足，建议复核视频</system:String>
 </ResourceDictionary>

@@ -650,6 +650,31 @@ public partial class DataManagementViewModel : ObservableObject, IDisposable
         }
     }
 
+    [RelayCommand]
+    private async Task EditMeasurementRemarkAsync(MeasurementRecordItem? item)
+    {
+        if (item is null || !item.CanEditRemark || !_sessionService.HasPermission("datamanagement"))
+            return;
+
+        var record = item.Record;
+        var dialog = new Views.Dialogs.MeasurementRemarkDialog(record.Remark, async remark =>
+        {
+            if (!await _measurementService.UpdateMeasurementRemarkAsync(record.Id, remark))
+                return false;
+
+            record.Remark = remark;
+            var measurement = App.Services?.GetService(typeof(MeasurementViewModel)) as MeasurementViewModel;
+            if (measurement?.CurrentMeasurement is { } active && active.Id == record.Id)
+            {
+                active.Remark = remark;
+                measurement.Remark = remark;
+            }
+
+            return true;
+        });
+        await DialogHost.Show(dialog, "RootDialog");
+    }
+
     partial void OnSelectedCountChanged(int value)
     {
         OnPropertyChanged(nameof(SelectedCountText));
@@ -1377,6 +1402,8 @@ public partial class MeasurementRecordItem : ObservableObject
     public bool CanViewDetail => HasCompletedAnalysis;
 
     public bool CanExportResult => HasCompletedAnalysis;
+
+    public bool CanEditRemark => Record.Status != MeasurementStatus.InProgress;
 
     /// <summary>
     /// 构造函数

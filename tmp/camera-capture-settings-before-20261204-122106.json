@@ -1,0 +1,33 @@
+{
+  "DeviceType": "DAHENG",
+  "Backend": 1,
+  "SideCameraName": "Y-CAM-25320046",
+  "FrontCameraName": "Y-CAM-24500213",
+  "DahengSideCameraSerialNumber": "FCM26060125",
+  "DahengFrontCameraSerialNumber": "FCM26060126",
+  "DahengSyncMode": "DAME_E3014NH",
+  "DameTrigger": {
+    "IpAddress": "192.168.2.80",
+    "Port": 502,
+    "OutputChannel": 15,
+    "ConnectTimeoutMs": 3000,
+    "TriggerSource": "Line0",
+    "TriggerActivation": "FallingEdge",
+    "PulseWidthUnitsPerSecond": 10000,
+    "HighLevelWidthUnits": 10
+  },
+  "LastMode": 1,
+  "Resolution": "2048x1536",
+  "FrameRate": 90,
+  "LimitDahengHighFrameRateResolution": false,
+  "DurationSeconds": 10,
+  "ExternalConfigToolPath": "D:\\1.soft\\\u4E91\u7280\\zhitong-pro\\\u4E91\u7280\u4F34\u4FA3.exe",
+  "SideTransform": {
+    "Orientation": 0,
+    "FlipHorizontal": false
+  },
+  "FrontTransform": {
+    "Orientation": 1,
+    "FlipHorizontal": false
+  }
+}

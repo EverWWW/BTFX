@@ -155,6 +155,25 @@ public class MeasurementService : IMeasurementService
     }
 
     /// <inheritdoc/>
+    public async Task<bool> UpdateMeasurementRemarkAsync(int measurementId, string remark)
+    {
+        try
+        {
+            using var db = _databaseFactory();
+            var updatedAt = DateTime.Now;
+            var count = await db.UpdateAsync<MeasurementRecord>(
+                _ => new MeasurementRecord { Remark = remark, UpdatedAt = updatedAt },
+                m => m.Id == measurementId && m.Status != MeasurementStatus.InProgress);
+            return count > 0;
+        }
+        catch (Exception ex)
+        {
+            _logHelper?.Error($"更新测量备注失败: Id={measurementId}", ex);
+            return false;
+        }
+    }
+
+    /// <inheritdoc/>
     public async Task<bool> DeleteMeasurementAsync(int id)
     {
         try

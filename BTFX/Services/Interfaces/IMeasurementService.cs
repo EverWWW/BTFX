@@ -36,6 +36,8 @@ public interface IMeasurementService
     /// <returns>是否成功</returns>
     Task<bool> UpdateMeasurementAsync(MeasurementRecord record);
 
+    Task<bool> UpdateMeasurementRemarkAsync(int measurementId, string remark);
+
     /// <summary>
     /// 删除测量记录
     /// </summary>

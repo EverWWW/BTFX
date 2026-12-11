@@ -672,6 +672,7 @@
                             <ColumnDefinition Width="1.05*" />
                             <ColumnDefinition Width="0.65*" />
                             <ColumnDefinition Width="0.65*" />
+                            <ColumnDefinition Width="0.65*" />
                         </Grid.ColumnDefinitions>
 
                         <Button
@@ -714,6 +715,10 @@
                         <TextBlock
                             Grid.Column="9"
                             Style="{StaticResource HeaderTextStyle}"
+                            Text="{DynamicResource Edit}" />
+                        <TextBlock
+                            Grid.Column="10"
+                            Style="{StaticResource HeaderTextStyle}"
                             Text="{DynamicResource Delete}" />
                     </Grid>
                 </Border>
@@ -751,6 +756,7 @@
                                             <ColumnDefinition Width="1.9*" />
                                             <ColumnDefinition Width="1.25*" />
                                             <ColumnDefinition Width="1.05*" />
+                                            <ColumnDefinition Width="0.65*" />
                                             <ColumnDefinition Width="0.65*" />
                                             <ColumnDefinition Width="0.65*" />
                                         </Grid.ColumnDefinitions>
@@ -836,6 +842,21 @@
 
                                         <Button
                                             Grid.Column="9"
+                                            AutomationProperties.Name="{DynamicResource DataManagement.EditMeasurementTitle}"
+                                            Command="{Binding DataContext.EditMeasurementRemarkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            IsEnabled="{Binding CanEditRemark}"
+                                            Style="{StaticResource ActionIconButtonStyle}"
+                                            ToolTip="{DynamicResource DataManagement.EditMeasurementTitle}">
+                                            <Image
+                                                Width="28"
+                                                Height="28"
+                                                RenderOptions.BitmapScalingMode="HighQuality"
+                                                Source="/Resources/Images/DataManagement/bianji.png" />
+                                        </Button>
+
+                                        <Button
+                                            Grid.Column="10"
                                             Command="{Binding DataContext.DeleteSingleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                             CommandParameter="{Binding}"
                                             IsEnabled="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=ItemsControl}}"

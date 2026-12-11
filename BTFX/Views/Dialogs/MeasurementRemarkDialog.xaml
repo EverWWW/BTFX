@@ -1,0 +1,81 @@
+<UserControl
+    x:Class="BTFX.Views.Dialogs.MeasurementRemarkDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+    Width="600"
+    FontFamily="{StaticResource AppFont}"
+    Loaded="OnLoaded"
+    PreviewKeyDown="OnPreviewKeyDown">
+    <Border Background="White" CornerRadius="8">
+        <StackPanel x:Name="Form">
+            <Border Height="64" Background="#F3F8FC" CornerRadius="8,8,0,0">
+                <Grid>
+                    <TextBlock
+                        Margin="60,0"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        FontSize="24"
+                        FontWeight="Medium"
+                        Foreground="#333333"
+                        Text="{DynamicResource DataManagement.EditMeasurementTitle}" />
+                    <Button
+                        Width="40"
+                        Height="40"
+                        Margin="0,0,14,0"
+                        Padding="0"
+                        HorizontalAlignment="Right"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnCancel"
+                        Style="{StaticResource MaterialDesignFlatButton}"
+                        ToolTip="{DynamicResource Close}">
+                        <materialDesign:PackIcon Width="22" Height="22" Foreground="#403B5B" Kind="Close" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <StackPanel Margin="32,24,32,24">
+                <TextBlock x:Name="RemarkLabel" Margin="0,0,0,8" FontSize="18" Text="{DynamicResource Remark}" />
+                <TextBox
+                    x:Name="RemarkInput"
+                    Height="132"
+                    Padding="14,10"
+                    AcceptsReturn="True"
+                    AutomationProperties.LabeledBy="{Binding ElementName=RemarkLabel}"
+                    FontSize="18"
+                    Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                    TextWrapping="Wrap"
+                    VerticalScrollBarVisibility="Auto" />
+                <TextBlock
+                    x:Name="SaveError"
+                    Margin="0,8,0,0"
+                    Foreground="#C52240"
+                    Text="{DynamicResource DataManagement.UpdateRemarkFailed}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+                <StackPanel Margin="0,24,0,0" HorizontalAlignment="Center" Orientation="Horizontal">
+                    <Button
+                        MinWidth="128"
+                        Height="44"
+                        Margin="0,0,24,0"
+                        BorderBrush="#403B5B"
+                        Click="OnCancel"
+                        Content="{DynamicResource Cancel}"
+                        FontSize="17"
+                        Foreground="#403B5B"
+                        Style="{StaticResource MaterialDesignOutlinedButton}" />
+                    <Button
+                        MinWidth="128"
+                        Height="44"
+                        Background="#403B5B"
+                        BorderBrush="#403B5B"
+                        Click="OnSave"
+                        Content="{DynamicResource Save}"
+                        FontSize="17"
+                        Foreground="White" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -10,9 +10,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <!-- 版本信息 -->
-    <Version>1.0.0.1</Version>
-    <FileVersion>1.0.0.1</FileVersion>
-    <AssemblyVersion>1.0.0.1</AssemblyVersion>
+    <Version>2.0.0.0</Version>
+    <FileVersion>2.0.0.0</FileVersion>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
     <Company>BTFX Team</Company>
     <Product>步态信息采集系统</Product>
     <Copyright>Copyright © 2024-2026</Copyright>

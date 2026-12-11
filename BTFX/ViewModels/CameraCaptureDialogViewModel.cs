@@ -282,11 +282,15 @@ public partial class CameraCaptureDialogViewModel : ObservableObject, IDisposabl
         FrameRateOptions.Clear();
         if (IsDahengBackend)
         {
-            if (_settings.IsResolutionAllowed(resolution ?? SelectedResolution ?? _settings.Resolution, 90))
+            var selectedResolution = resolution ?? SelectedResolution ?? _settings.Resolution;
+            if (_settings.IsResolutionAllowed(selectedResolution, 90))
             {
                 FrameRateOptions.Add(new FrameRateOption(L("CameraCapture.FrameRate.High"), 90));
             }
-            FrameRateOptions.Add(new FrameRateOption(L("CameraCapture.FrameRate.Medium"), 60));
+            if (_settings.IsResolutionAllowed(selectedResolution, 60))
+            {
+                FrameRateOptions.Add(new FrameRateOption(L("CameraCapture.FrameRate.Medium"), 60));
+            }
             FrameRateOptions.Add(new FrameRateOption(L("CameraCapture.FrameRate.Low"), 30));
         }
         else

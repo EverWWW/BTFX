@@ -109,7 +109,7 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="ResultContentVisibilityStyle" TargetType="Grid">
+        <Style x:Key="ResultContentVisibilityStyle" TargetType="ScrollViewer">
             <Setter Property="Visibility" Value="Visible" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsRunning}" Value="True">
@@ -300,14 +300,18 @@
                     </Border>
                 </Grid>
 
-                <Grid Style="{StaticResource ResultContentVisibilityStyle}">
+                <ScrollViewer
+                    HorizontalScrollBarVisibility="Disabled"
+                    Style="{StaticResource ResultContentVisibilityStyle}"
+                    VerticalScrollBarVisibility="Auto">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="18" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="18" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal">
@@ -606,6 +610,7 @@
                                     FontSize="15"
                                     FontWeight="SemiBold"
                                     Foreground="#D92D4B"
+                                    TextWrapping="Wrap"
                                     Text="{Binding ErrorDescription, FallbackValue={StaticResource MA.Step4.FailedTitle}, TargetNullValue={StaticResource MA.Step4.FailedTitle}}" />
                                 <TextBlock
                                     Margin="0,8,0,0"
@@ -618,6 +623,7 @@
                         </Border>
                     </Grid>
                 </Grid>
+                </ScrollViewer>
             </Grid>
         </Border>
 
